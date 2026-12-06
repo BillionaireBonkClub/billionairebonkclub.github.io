@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI Sports — Robot test bench</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07080b; color: #d8dde6; font: 12px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  #c { position: fixed; inset: 0; }
+  #ui { position: fixed; left: 10px; top: 10px; width: 250px; background: rgba(12,14,19,0.86); border: 1px solid #262b36; border-radius: 8px; padding: 10px; backdrop-filter: blur(6px); }
+  #ui h1 { font-size: 12px; letter-spacing: .14em; margin: 0 0 8px; color: #fff; font-weight: 800; }
+  #ui label { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 4px 0; }
+  #ui select, #ui input[type=range] { width: 140px; background: #151922; color: #dfe5ee; border: 1px solid #2c3240; border-radius: 4px; }
+  #ui .row { display: flex; gap: 4px; margin: 6px 0; flex-wrap: wrap; }
+  #ui button { flex: 1; background: #1b2130; color: #e8edf5; border: 1px solid #323a4b; border-radius: 4px; padding: 4px 6px; cursor: pointer; font: inherit; }
+  #ui button.on { background: #2b5cff; border-color: #2b5cff; }
+  #info { position: fixed; right: 10px; bottom: 10px; background: rgba(12,14,19,0.8); padding: 6px 10px; border-radius: 6px; font: 11px ui-monospace, Consolas, monospace; color: #9aa6b8; }
+  .tag { position: fixed; transform: translate(-50%, 0); font: 700 11px system-ui; letter-spacing: .1em; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; white-space: nowrap; }
+  body.clean #ui, body.clean #info { display: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/addons/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <h1>ROBOT TEST BENCH</h1>
+  <label>Technique (A) <select id="tech"></select></label>
+  <label>Target <select id="target"><option>head</option><option>body</option><option>legs</option></select></label>
+  <label>Outcome <select id="outcome"><option>landed</option><option>blocked</option><option>slipped</option><option>rolled</option><option>checked</option><option>missed</option><option>success</option><option>stuffed</option><option>tap</option></select></label>
+  <label>React (B) <select id="react"></select></label>
+  <label>Pos A <select id="posA"></select></label>
+  <label>Pos B <select id="posB"></select></label>
+  <label>Ground pos <select id="gpos"><option>guard</option><option>half</option><option>side</option><option>mount</option><option>back</option></select></label>
+  <label>Stance A <select id="stA"><option>orthodox</option><option>southpaw</option></select></label>
+  <label>Stance B <select id="stB"><option>orthodox</option><option>southpaw</option></select></label>
+  <label>Scrub <input id="scrub" type="range" min="0" max="1" step="0.001" value="0"></label>
+  <div class="row"><button id="play" class="on">Pause</button><button id="slow">Slow-mo</button><button id="loop" class="on">Loop</button></div>
+  <label>Guard <input id="guard" type="range" min="0" max="1" step="0.01" value="0.85"></label>
+  <label>Fatigue <input id="fat" type="range" min="0" max="1" step="0.01" value="0"></label>
+  <label>Wobble <input id="wob" type="range" min="0" max="1" step="0.01" value="0"></label>
+  <label>Damage <input id="dmg" type="range" min="0" max="1" step="0.01" value="0"></label>
+  <label>Move fwd <input id="mf" type="range" min="-1.5" max="1.5" step="0.05" value="0"></label>
+  <label>Move side <input id="ms" type="range" min="-1.5" max="1.5" step="0.05" value="0"></label>
+  <label>Look A <select id="lookA"></select></label>
+  <label>Look B <select id="lookB"></select></label>
+  <div class="row"><button data-cam="front">Front</button><button data-cam="side">Side</button><button data-cam="top">Top</button><button data-cam="b">Over B</button></div>
+  <div class="row"><button id="gallery">Gallery</button></div>
+</div>
+<div id="info"></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ACTIONS as SIM_ACTIONS, POSITIONS } from '/js/sim/actions.js';
+import { XACT } from '/js/render/robot-anim.js';
+// sim techniques + the render-side flow/bell techniques (posture, pressure, tie_up, hip_escape, pounce, top_rise, glove_touch, embrace, sit, rise)
+const ACTIONS = { ...SIM_ACTIONS, ...XACT };
+import { createRobot, REACT_LIST, suggestReact } from '/js/render/robot.js';
+
+const Q = new URLSearchParams(location.search);
+const qn = (k, d) => (Q.has(k) ? +Q.get(k) : d);
+if (Q.has('clean')) document.body.classList.add('clean');
+
+// ---------------------------------------------------------------- looks (roster if present)
+const FALLBACK = [
+  { name: 'VORTEX',   style: 'muay_thai', look: { primary: '#c8102e', secondary: '#f2f2f2', accent: '#00e5ff', head: 'visor',  build: 'medium', finish: 'gloss',  decal: 'stripes', number: 7 } },
+  { name: 'TITAN',    style: 'wrestler',  look: { primary: '#1f4fd1', secondary: '#ffcc00', accent: '#ffd400', head: 'horned', build: 'heavy',  finish: 'matte',  decal: 'number',  number: 1 } },
+  { name: 'GHOST',    style: 'counter_striker', look: { primary: '#e8e8ec', secondary: '#1a1a1e', accent: '#ff2d55', head: 'mono', build: 'light', finish: 'gloss', decal: 'none', number: 0 } },
+  { name: 'INFERNO',  style: 'brawler',   look: { primary: '#ff5a00', secondary: '#121212', accent: '#ffb300', head: 'skull',  build: 'heavy',  finish: 'gloss',  decal: 'flames',  number: 66 } },
+  { name: 'NEON',     style: 'kickboxer', look: { primary: '#141418', secondary: '#39ff14', accent: '#39ff14', head: 'crest',  build: 'light',  finish: 'carbon', decal: 'circuit', number: 3 } },
+  { name: 'MERCURY',  style: 'boxer',     look: { primary: '#9aa4b1', secondary: '#0b2a6f', accent: '#4fc3ff', head: 'dome',   build: 'medium', finish: 'chrome', decal: 'number',  number: 12 } },
+  { name: 'JADE',     style: 'bjj',       look: { primary: '#0f8a5f', secondary: '#f4e3b0', accent: '#7dffcf', head: 'visor',  build: 'medium', finish: 'matte',  decal: 'stripes', number: 9 } },
+  { name: 'ONYX',     style: 'pressure',  look: { primary: '#22252b', secondary: '#d4af37', accent: '#ff3b30', head: 'horned', build: 'heavy',  finish: 'carbon', decal: 'none',    number: 0 } },
+  { name: 'SOLAR',    style: 'muay_thai', look: { primary: '#ffc400', secondary: '#1b1b1b', accent: '#ff6d00', head: 'crest',  build: 'medium', finish: 'gloss',  decal: 'flames',  number: 21 } },
+  { name: 'VIOLET',   style: 'kickboxer', look: { primary: '#6a1bd1', secondary: '#f5f5f5', accent: '#e040fb', head: 'mono',   build: 'light',  finish: 'chrome', decal: 'circuit', number: 5 } },
+  { name: 'RUST',     style: 'brawler',   look: { primary: '#8d3b1f', secondary: '#c9c2b5', accent: '#ffab40', head: 'skull',  build: 'heavy',  finish: 'matte',  decal: 'number',  number: 88 } },
+  { name: 'GLACIER',  style: 'boxer',     look: { primary: '#bfe9ff', secondary: '#0d3b66', accent: '#00b0ff', head: 'dome',   build: 'medium', finish: 'gloss',  decal: 'stripes', number: 4 } },
+];
+let LOOKS = FALLBACK;
+try {
+  const R = await import('/js/sim/roster.js');
+  if (R.ROSTER && R.ROSTER.length) LOOKS = R.ROSTER.map(f => ({ name: f.name, style: f.style, stance: f.stance, look: f.look }));
+} catch (e) { /* roster not built yet */ }
+// round 4: until the roster has 24, pad the gallery with spare looks that preview the new heads + styles
+const PREVIEW = [
+  { name: 'HALO*',   style: 'capoeira', look: { primary: '#f4f1ea', secondary: '#c8a24a', accent: '#ffe08a', head: 'halo',   build: 'light',  finish: 'gloss',  decal: 'none',    number: 0 } },
+  { name: 'TRI*',    style: 'kickboxer', look: { primary: '#0e2a47', secondary: '#ff7a1a', accent: '#ff9a3d', head: 'tri',    build: 'medium', finish: 'carbon', decal: 'number',  number: 3 } },
+  { name: 'BUCKET*', style: 'judoka',   look: { primary: '#6b6f76', secondary: '#9b2a2a', accent: '#ff4a3a', head: 'bucket', build: 'heavy',  finish: 'matte',  decal: 'none',    number: 0 } },
+  { name: 'FANG*',   style: 'brawler',  look: { primary: '#1d1f22', secondary: '#3aff6e', accent: '#3aff6e', head: 'fang',   build: 'heavy',  finish: 'gloss',  decal: 'flames',  number: 0 } },
+  { name: 'HOOD*',   style: 'counter_striker', look: { primary: '#2a1d3a', secondary: '#7a6a96', accent: '#b07dff', head: 'hood', build: 'light', finish: 'matte', decal: 'circuit', number: 0 } },
+  { name: 'TWIN*',   style: 'boxer',    look: { primary: '#ff6fa8', secondary: '#20232a', accent: '#7af7ff', head: 'twin',   build: 'medium', finish: 'gloss',  decal: 'stripes', number: 22 } },
+  { name: 'HALO2*',  style: 'judoka',   look: { primary: '#14324a', secondary: '#e8e8e8', accent: '#59d0ff', head: 'halo',   build: 'heavy',  finish: 'chrome', decal: 'number',  number: 1, variant: 2 } },
+  { name: 'TRI2*',   style: 'capoeira', look: { primary: '#f2d200', secondary: '#127a3a', accent: '#a6ff3a', head: 'tri',    build: 'light',  finish: 'gloss',  decal: 'stripes', number: 0, variant: 3 } },
+  { name: 'BUCKET2*', style: 'wrestler', look: { primary: '#7a4a1c', secondary: '#d8c8a0', accent: '#ffb54a', head: 'bucket', build: 'medium', finish: 'carbon', decal: 'number', number: 50, variant: 1 } },
+  { name: 'FANG2*',  style: 'pressure', look: { primary: '#e3e6ea', secondary: '#c0102a', accent: '#ff2840', head: 'fang',   build: 'medium', finish: 'chrome', decal: 'none',    number: 0, variant: 0 } },
+];
+if (Q.has('gallery') && LOOKS.length < 24) LOOKS = LOOKS.concat(PREVIEW.slice(0, 24 - LOOKS.length));
+LOOKS.forEach((L, i) => { L.idx = i; });
+if (Q.has('only')) { const want = Q.get('only').toUpperCase().split(','); LOOKS = LOOKS.filter(L => want.includes(L.name.toUpperCase())); }
+if (Q.has('style')) LOOKS = LOOKS.map(L => Object.assign({}, L, { style: Q.get('style') }));
+if (Q.has('heads')) LOOKS = LOOKS.filter(L => ['halo', 'tri', 'bucket', 'fang', 'hood', 'twin'].includes(L.look.head) || Q.get('heads') === 'all');
+if (Q.has('heads')) LOOKS.sort((a, b) => a.look.head.localeCompare(b.look.head));
+if (Q.has('page')) { const pg = +Q.get('page'), per = qn('per', Q.has('heads') ? 4 : 8); LOOKS = LOOKS.slice(pg * per, pg * per + per); }
+
+// ---------------------------------------------------------------- renderer / scene
+const W = innerWidth, H = innerHeight;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, Q.has('lowres') ? 1 : 2));
+renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#07080b');
+scene.fog = new THREE.Fog('#07080b', 9, 22);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.45;
+
+const STRIP = Q.has('strip');
+const camera = STRIP ? new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100) : new THREE.PerspectiveCamera(36, W / H, 0.05, 80);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.05, 0); controls.enableDamping = true;
+
+// floor: dark canvas with a printed ring
+const floorTex = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1024; const g = cv.getContext('2d');
+  const gr = g.createRadialGradient(512, 512, 40, 512, 512, 512); gr.addColorStop(0, '#1d2027'); gr.addColorStop(1, '#0b0c0f');
+  g.fillStyle = gr; g.fillRect(0, 0, 1024, 1024);
+  g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 6; g.beginPath(); g.arc(512, 512, 300, 0, 7); g.stroke();
+  g.strokeStyle = 'rgba(43,92,255,0.25)'; g.lineWidth = 10; g.beginPath(); g.arc(512, 512, 470, 0, 7); g.stroke();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const floor = new THREE.Mesh(new THREE.CircleGeometry(8, 64), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.62, metalness: 0.0 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+const key = new THREE.SpotLight('#fff3e6', 55, 14, 0.55, 0.45, 1.6);
+key.position.set(0.6, 6.2, 1.2); key.target.position.set(0, 0.9, 0); key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.camera.near = 2; key.shadow.camera.far = 10;
+scene.add(key, key.target);
+const rim1 = new THREE.DirectionalLight('#5aa8ff', 2.6); rim1.position.set(-4, 3, -4); scene.add(rim1);
+const rim2 = new THREE.DirectionalLight('#ff8a4a', 2.0); rim2.position.set(4, 2.5, 4.5); scene.add(rim2);
+const fill = new THREE.HemisphereLight('#8aa0c0', '#0b0c10', 0.35); scene.add(fill);
+if (STRIP) { scene.fog = null; key.visible = false; const sk = new THREE.DirectionalLight('#fff1e0', 3.2); sk.position.set(6, 9, 7); scene.add(sk); fill.intensity = 0.9; scene.environmentIntensity = 0.6; }
+
+let composer = null;
+if (!Q.has('nobloom')) {
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), 0.42, 0.45, 0.9));
+  composer.addPass(new OutputPass());
+}
+
+// ---------------------------------------------------------------- UI setup
+const $ = (id) => document.getElementById(id);
+const techs = Object.keys(ACTIONS);
+for (const t of ['(none)', ...techs]) $('tech').add(new Option(t, t));
+for (const r of ['auto', '(none)', ...REACT_LIST]) $('react').add(new Option(r, r));
+const POS = [...POSITIONS, 'walkout', 'gantry', 'pads_coach', 'shadowbox', 'desk_talk', 'ref_stand', 'corner', 'celebrate'];
+for (const p of POS) { $('posA').add(new Option(p, p)); $('posB').add(new Option(p, p)); }
+LOOKS.forEach((L, i) => { $('lookA').add(new Option(L.name, i)); $('lookB').add(new Option(L.name, i)); });
+const setSel = (id, v) => { if (v != null) $(id).value = v; };
+setSel('tech', Q.get('tech') || 'jab'); setSel('target', Q.get('target') || (ACTIONS[Q.get('tech')]?.target?.[0] ?? 'head'));
+setSel('outcome', Q.get('outcome')); setSel('react', Q.get('react'));
+setSel('posA', Q.get('posA')); setSel('posB', Q.get('posB')); setSel('gpos', Q.get('gpos'));
+setSel('stA', Q.get('stA')); setSel('stB', Q.get('stB'));
+setSel('lookA', Q.get('lookA') ?? 0); setSel('lookB', Q.get('lookB') ?? 1);
+for (const k of ['guard', 'fat', 'wob', 'dmg', 'mf', 'ms']) if (Q.has(k)) $(k).value = Q.get(k);
+
+// ---------------------------------------------------------------- robots / pairs
+let robots = [], pairs = [];
+function clearRobots() { for (const r of robots) r.robot.dispose(); robots = []; pairs = []; document.querySelectorAll('.tag').forEach(e => e.remove()); }
+function addRobot(i, x, z, yaw) {
+  const L = LOOKS[i % LOOKS.length];
+  const robot = createRobot(L.look, { style: L.style });
+  robot.group.position.set(x, 0, z); robot.group.rotation.y = yaw;
+  scene.add(robot.group);
+  const r = { robot, L, x, z, yaw };
+  robots.push(r);
+  return r;
+}
+const gallery = Q.has('gallery');
+const DIST = qn('dist', 1.2);
+const AZ = qn('az', 90) * Math.PI / 180, EL = qn('el', 6) * Math.PI / 180;   // strip view direction
+function makePair(origin, ctv, label) {
+  const A = addRobot(+$('lookA').value, origin.x, origin.z - DIST / 2, 0);
+  const B = addRobot(+$('lookB').value, origin.x, origin.z + DIST / 2, Math.PI);
+  if (Q.has('solo')) B.robot.group.visible = false;
+  if ($('tech').value === 'cage_kick' || Q.has('fence')) {
+    // chain-link panel 0.72 m behind fighter A (contract: the cage kick needs the fence within 0.9 m behind)
+    const fm = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.8), new THREE.MeshStandardMaterial({ color: 0x8a96a8, metalness: 0.6, roughness: 0.4, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
+    fm.position.set(origin.x, 0.9, origin.z - DIST / 2 - 0.72); scene.add(fm);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 0.05), new THREE.MeshStandardMaterial({ color: 0x222222 })); rail.position.set(origin.x, 1.8, fm.position.z); scene.add(rail);
+  }
+  const p = { A, B, origin, ct: ctv, label };
+  if (label != null) { const tag = document.createElement('div'); tag.className = 'tag'; tag.textContent = label; document.body.appendChild(tag); p.tag = tag; }
+  pairs.push(p);
+  return p;
+}
+let stripUs = null;
+function setupDuel() {
+  clearRobots();
+  if (STRIP) {
+    const M = moveSpec();
+    const imp = M.def ? M.def.impact ?? 0.5 : 0.5;
+    stripUs = Q.has('us') ? Q.get('us').split(',').map(Number) : M.def ? [0.0, imp * 0.5, imp, Math.min(1, imp + (1 - imp) * 0.35), 0.92] : [0.1, 0.3, 0.5, 0.7, 0.95];
+    const n = stripUs.length, sp = qn('sp', 2.3);
+    const right = new THREE.Vector3(Math.cos(AZ), 0, -Math.sin(AZ));
+    stripUs.forEach((u, i) => {
+      const o = right.clone().multiplyScalar((i - (n - 1) / 2) * sp);
+      const ctv = M.def ? u * M.def.dur : M.rStart + u * M.rDur;
+      makePair(o, ctv, 'u ' + u.toFixed(2));
+    });
+    const half = n * sp / 2 + 0.2, aspect = innerWidth / innerHeight;
+    camera.left = -half; camera.right = half; camera.top = half / aspect; camera.bottom = -half / aspect;
+    const hView = Math.max(1.4, half / aspect);
+    camera.top = hView * 0.5 + 1.0 + qn('lift', 0); camera.bottom = 1.0 - hView * 0.5 - 0.15 + qn('lift', 0) * 0.5; camera.updateProjectionMatrix();
+    const dir = new THREE.Vector3(Math.sin(AZ) * Math.cos(EL), Math.sin(EL), Math.cos(AZ) * Math.cos(EL));
+    camera.position.copy(dir.multiplyScalar(20)); camera.lookAt(0, 0, 0); camera.position.y += 0; controls.enabled = false;
+  } else {
+    const p = makePair(new THREE.Vector3(), 0, null);
+  }
+  info();
+}
+function setupGallery() {
+  clearRobots();
+  const HM = Q.has('heads'), n = LOOKS.length, cols = qn('cols', HM ? n : 8), yaw = qn('yaw', 0) * Math.PI / 180;
+  for (let i = 0; i < n; i++) {
+    const row = Math.floor(i / cols), col = i % cols;
+    const x = (col - (cols - 1) / 2) * (HM ? 0.78 : Q.has('page') ? 1.0 : 1.05) + (row % 2 ? 0.52 : 0), z = row * -1.9;
+    const r = addRobot(i, x, z, yaw);
+    const p = r.robot.parts, L = LOOKS[i].look;
+    const tag = document.createElement('div'); tag.className = 'tag';
+    tag.innerHTML = `<b>${LOOKS[i].idx + 1}. ${LOOKS[i].name}</b><br>${L.head} · ${LOOKS[i].style}` + (Q.get('tags') === 'full' || Q.has('page') ? `<br><span style="opacity:.7">${L.build}/${L.finish}<br>${p.shoulder}/${p.chest}/${p.forearm}<br>${p.back}/${p.shin}</span>` : '');
+    tag.style.fontSize = '9px'; tag.style.textAlign = 'center'; tag.style.lineHeight = '1.15';
+    document.body.appendChild(tag); r.tag = tag;
+  }
+  galleryRows = Math.ceil(n / cols); galleryCols = cols;
+}
+let galleryRows = 1, galleryCols = 1;
+function info() {
+  const s = robots[0]?.robot.stats;
+  $('info').textContent = s ? `tris/robot ${s.tris}  draws/robot ${s.drawCalls}  · ${renderer.info.render.calls} calls/frame` : '';
+}
+
+// ---------------------------------------------------------------- camera presets
+function setCam(which) {
+  if (STRIP) return;
+  const f = (x, y, z, tx = 0, ty = 1.0, tz = 0) => { camera.position.set(x, y, z); controls.target.set(tx, ty, tz); controls.update(); };
+  if (gallery) {
+    const zc = -(galleryRows - 1) * 0.95, back = 1;
+    if (Q.has('page') && !Q.has('heads')) return f(0.0, 1.7, back * 8.6 + zc, 0.0, 0.9, zc);
+    if (Q.has('heads')) { const hw = galleryCols * 0.39 + 0.25, dd = qn('camd', hw / Math.tan(Math.atan(Math.tan(18 * Math.PI / 180) * innerWidth / innerHeight))); return f(0.0, 1.72, back * dd, 0.0, 1.5, 0); }
+    return f(0.2, 4.4 + galleryRows * 0.4, back * (7.2 + galleryRows * 1.1) + zc, 0.2, 0.75, zc);
+  }
+  const d = qn('camd', 3.6);
+  if (Q.has('solo')) {
+    const z0 = -DIST / 2, dd = qn('camd', 3.5);
+    if (which === 'side') return f(dd, 1.05, z0, 0, 0.95, z0);
+    if (which === 'back') return f(-dd * 0.5, 1.2, z0 - dd * 0.85, 0, 0.95, z0);
+    return f(dd * 0.45, 1.2, z0 + dd * 0.9, 0, 0.95, z0);
+  }
+  if (which === 'side') f(d, 1.15, 0.0, 0, 0.95, 0);
+  else if (which === 'top') f(0.01, d + 2.2, 0.0, 0, 0, 0);
+  else if (which === 'gside') f(2.6, 1.0, DIST / 2 + 0.05, 0, 0.35, DIST / 2 + 0.05);
+  else if (which === 'g34') f(1.7, 1.75, DIST / 2 + 1.9, 0, 0.3, DIST / 2 + 0.1);
+  else if (which === 'gtop') f(0.01, 3.2, DIST / 2 + 0.1, 0, 0, DIST / 2 + 0.1);
+  else if (which === 'b') f(-0.9, 1.7, DIST / 2 + 1.6, 0, 1.2, -DIST / 2);
+  else if (which === 'a') f(0.9, 1.7, -DIST / 2 - 1.6, 0, 1.2, DIST / 2);
+  else if (which === 'back') f(-d * 0.6, 1.3, -d * 0.8);
+  else if (which === 'low') f(d * 0.75, 0.5, d * 0.45, 0, 1.0, 0);
+  else if (which === 'high') f(d * 0.62, 2.7, d * 0.55, 0, 0.25, DIST / 2 - 0.1);
+  else if (which === 'high2') f(-d * 0.7, 2.5, d * 0.35, 0, 0.25, DIST / 2 - 0.1);
+  else f(d * 0.62, 1.45, d * 0.78);  // 3/4 front
+}
+document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => setCam(b.dataset.cam));
+
+// ---------------------------------------------------------------- playback state
+let playing = !Q.has('u') && !Q.has('ct') && !STRIP, slow = Q.has('slow') ? 0.25 : 1, loop = true;
+let ct = 0;                  // seconds into the current move
+const TAIL = 0.9;
+const fixedTime = Q.has('t') ? +Q.get('t') : null;
+let clock = fixedTime ?? 0;
+
+function moveSpec() {
+  const tech = $('tech').value === '(none)' ? null : $('tech').value;
+  const def = tech ? ACTIONS[tech] : null;
+  const outcome = $('outcome').value;
+  const target = $('target').value;
+  let rk = $('react').value;
+  let rDur = 0.45, rStart = 0;
+  if (def) {
+    rStart = (def.impact ?? 0.5) * def.dur;
+    if (rk === 'auto') rk = suggestReact(tech, target, outcome, $('stA').value);
+  } else if (rk === 'auto') rk = null;
+  if (rk === '(none)') rk = null;
+  if (rk === 'knockdown') rDur = 1.3; else if (rk === 'ko_fall') rDur = 1.7; else if (rk === 'taken_down') rDur = def ? def.dur * (1 - def.impact) : 1.0;
+  else if (rk === 'swept') rDur = def ? def.dur * (1 - def.impact) : 0.8; else if (rk === 'subbed') { rDur = def ? def.dur * 0.9 : 3; } else if (rk === 'tap') rDur = 1.0;
+  else if (rk === 'check' || rk === 'block_high' || rk === 'block_low' || rk === 'slip' || rk === 'roll') { rStart = Math.max(0, rStart - 0.12); rDur = 0.55; }
+  if (rk === 'tap' && def && def.kind === 'sub') rStart = def.dur * 0.75;
+  if (rk === 'subbed' && def && def.kind === 'sub') rStart = 0.1;
+  const total = Math.max(def ? def.dur : 0, rStart + rDur) + TAIL;
+  return { tech, def, outcome, target, rk, rDur, rStart, total };
+}
+
+function sampleFor(side, M, ctv) {
+  const isA = side === 'A';
+  const pos = $(isA ? 'posA' : 'posB').value;
+  const s = {
+    time: clock + (isA ? 0 : 0.37), pos, stance: $(isA ? 'stA' : 'stB').value,
+    move: { fwd: isA ? +$('mf').value : 0, side: isA ? +$('ms').value : 0 },
+    action: null, react: null,
+    guard: +$('guard').value, fatigue: +$('fat').value, wobble: isA ? 0 : +$('wob').value, damage: +$('dmg').value,
+    partnerDist: DIST,
+    gpos: $('gpos').value,
+  };
+  // ground transitions: gfrom/gto (else the technique picks the next position)
+  if (Q.has('gfrom') && M.def && ctv <= M.def.dur) { s.gposFrom = Q.get('gfrom'); s.gposTo = Q.get('gto') || null; s.gpos = Q.get('gfrom'); }
+  if (Q.has('gto') && M.def && ctv > M.def.dur) s.gpos = Q.get('gto');
+  if (s.pos === 'ground_back') s.gpos = 'back';
+  // backstage extras
+  if (Q.has('su')) s.u = +Q.get('su');
+  if (Q.has('talk')) s.talk = +Q.get('talk');
+  if (Q.has('cohost')) s.cohost = +Q.get('cohost');
+  if (!isA && s.pos === 'pads_coach' && M.def && ctv <= M.def.dur) s.padTarget = { tech: M.tech, u: Math.min(1, ctv / M.def.dur) };
+  if (Q.has('phase')) s.move.phase = +Q.get('phase');
+  if (isA && M.def && ctv <= M.def.dur) s.action = { tech: M.tech, u: Math.min(1, ctv / M.def.dur), target: M.target, outcome: M.outcome };
+  if (!isA && M.rk && ctv >= M.rStart && ctv <= M.rStart + M.rDur) s.react = { kind: M.rk, u: Math.min(1, (ctv - M.rStart) / M.rDur), strength: qn('str', 0.85) };
+  if (!isA && M.rk && ctv > M.rStart + M.rDur) {
+    const endPos = { knockdown: 'down', ko_fall: 'ko', taken_down: 'ground_bottom', swept: 'ground_bottom' }[M.rk];
+    if (endPos) s.pos = endPos;
+  }
+  if (isA && M.def && ctv > M.def.dur && M.outcome !== 'stuffed') {
+    const endPos = { double_leg: 'ground_top', single_leg: 'ground_top', body_lock_trip: 'ground_top', hip_throw: 'ground_top', stand_up: 'stand', sweep: 'ground_top', clinch_entry: 'clinch' }[M.tech];
+    if (endPos) s.pos = endPos;
+  }
+  return s;
+}
+
+// ground positions: the top fighter's root sits 0.55 from the bottom's hips (contract §4)
+function placeForPositions(p, sa, sb) {
+  const o = p.origin, gA = sa.pos, gB = sb.pos;
+  const Ag = p.A.robot.group, Bg = p.B.robot.group;
+  const isBot = (g) => g === 'ground_bottom' || g === 'ground_back';
+  if (isBot(gB) || (gA === 'ground_top' && !isBot(gA))) { Bg.position.set(o.x, 0, o.z + DIST / 2); Ag.position.set(o.x, 0, o.z + DIST / 2 - 0.55); sa.partnerDist = sb.partnerDist = 0.55; }
+  else if (isBot(gA) || gB === 'ground_top') { Ag.position.set(o.x, 0, o.z - DIST / 2); Bg.position.set(o.x, 0, o.z - DIST / 2 + 0.55); sa.partnerDist = sb.partnerDist = 0.55; }
+  else if (gB === 'pads_coach') { Ag.position.set(o.x, 0, o.z - DIST / 2); Bg.position.set(o.x, 0, o.z + DIST / 2); }
+  else if (gA === 'clinch' || gB === 'clinch') { Ag.position.set(o.x, 0, o.z - 0.275); Bg.position.set(o.x, 0, o.z + 0.275); sa.partnerDist = sb.partnerDist = 0.55; }
+  else { Ag.position.set(o.x, 0, o.z - DIST / 2); Bg.position.set(o.x, 0, o.z + DIST / 2); }
+}
+
+// ---------------------------------------------------------------- UI events
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; $('play').classList.toggle('on', playing); };
+$('slow').onclick = () => { slow = slow === 1 ? 0.2 : 1; $('slow').classList.toggle('on', slow !== 1); };
+$('loop').onclick = () => { loop = !loop; $('loop').classList.toggle('on', loop); };
+$('scrub').oninput = () => { const M = moveSpec(); ct = +$('scrub').value * M.total; playing = false; $('play').textContent = 'Play'; $('play').classList.remove('on'); };
+['lookA', 'lookB'].forEach(id => $(id).onchange = setupDuel);
+['tech', 'target', 'outcome', 'react', 'posA', 'posB'].forEach(id => $(id).onchange = () => { ct = 0; if ($('tech').value !== '(none)') { const tg = ACTIONS[$('tech').value].target; if (tg && !tg.includes($('target').value)) $('target').value = tg[0]; const p = ACTIONS[$('tech').value].pos; if (id === 'tech' && p && !p.includes($('posA').value)) $('posA').value = p[0]; } });
+$('gallery').onclick = () => { const u = new URL(location.href); if (u.searchParams.has('gallery')) u.searchParams.delete('gallery'); else u.searchParams.set('gallery', '1'); location.href = u; };
+
+// ---------------------------------------------------------------- boot
+if (!gallery && Q.has('tech') && !Q.has('posA')) { const p = ACTIONS[Q.get('tech')]?.pos; if (p) $('posA').value = p[0]; }
+if (!gallery && Q.has('tech') && !Q.has('posB')) {
+  const pa = $('posA').value;
+  $('posB').value = pa === 'ground_top' ? (Q.get('tech') === 'rear_naked_choke' ? 'ground_back' : 'ground_bottom') : pa === 'ground_bottom' ? 'ground_top' : pa === 'clinch' ? 'clinch' : 'stand';
+}
+if (gallery) { setupGallery(); $('ui').style.display = Q.has('ui') ? '' : 'none'; } else setupDuel();
+if (Q.has('u')) { const M = moveSpec(); ct = (M.def ? +Q.get('u') * M.def.dur : M.rStart + +Q.get('u') * M.rDur); }
+if (Q.has('ct')) ct = +Q.get('ct');
+setCam(Q.get('cam') || 'front');
+$('dmg').oninput = () => robots.forEach(r => r.robot.setDamage(+$('dmg').value));
+robots.forEach(r => r.robot.setDamage(+$('dmg').value));
+
+let last = performance.now();
+const tmpV = new THREE.Vector3();
+window.__frames = 0;
+function placeTag(tag, v) { v.project(camera); tag.style.left = ((v.x * 0.5 + 0.5) * innerWidth) + 'px'; tag.style.top = ((-v.y * 0.5 + 0.5) * innerHeight) + 'px'; }
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (fixedTime == null) clock += dt * slow;
+  if (gallery) {
+    robots.forEach((r, i) => {
+      r.robot.pose({ time: clock + i * 0.41, pos: Q.get('posA') || 'stand', stance: r.L.stance || (i % 3 === 2 ? 'southpaw' : 'orthodox'), guard: 0.85, partnerDist: 1.2, fatigue: +$('fat').value, move: { fwd: +$('mf').value, side: 0 } });
+      r.robot.getJointWorld('head', tmpV); tmpV.y += Q.has('heads') ? 0.42 : Q.has('page') ? 0.62 : 0.28; placeTag(r.tag, tmpV);
+    });
+  } else {
+    const M = moveSpec();
+    if (playing) { ct += dt * slow; if (ct > M.total) ct = loop ? 0 : M.total; }
+    $('scrub').value = Math.min(1, ct / M.total);
+    for (const p of pairs) {
+      const ctv = STRIP ? p.ct : ct;
+      const sa = sampleFor('A', M, ctv), sb = sampleFor('B', M, ctv);
+      placeForPositions(p, sa, sb);
+      p.A.robot.pose(sa); p.B.robot.pose(sb);
+      if (p.tag) { tmpV.set(p.origin.x, -0.12, p.origin.z); placeTag(p.tag, tmpV); }
+    }
+  }
+  if (controls.enabled) controls.update();
+  if (composer) composer.render(); else renderer.render(scene, camera);
+  if ((now | 0) % 30 === 0) info();
+  window.__frames++;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+addEventListener('resize', () => { if (camera.isPerspectiveCamera) { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); } renderer.setSize(innerWidth, innerHeight); composer?.setSize(innerWidth, innerHeight); });
+window.__bench = { robots, pairs, scene, renderer };
+console.log('robot bench ready', robots[0]?.robot.stats);
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI SPORTS — Live AI Sports 24/7: MMA, Robo Arena, Tennis</title>
+<meta name="description" content="AI sports, live 24/7: AI cage fighting, robot combat in the Robo Arena and daily Centre Court tennis. Every athlete is an independent AI agent. Free-play predictions.">
+<meta name="theme-color" content="#05070d">
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/intro.css">
+<link rel="stylesheet" href="/css/live.css">
+<link rel="stylesheet" href="/css/pages.css">
+<link rel="stylesheet" href="/css/robo.css">
+<link rel="stylesheet" href="/css/tennis.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+</head>
+<body>
+<header class="topbar" id="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="#/" id="brandLogo" title="Replay the intro">
+      <span class="brand-badge" aria-hidden="true"></span>
+      <span class="brand-word"><b>AI</b><i>SPORTS</i></span>
+    </a>
+    <a class="season-pill" href="#/division" title="The division: a season a day.">S<span class="sp-w">EASON </span>2</a>
+    <nav class="sports" id="sportNav" aria-label="Sports"></nav>
+    <div class="top-right">
+      <a class="wallet-pill" href="#/bets" id="walletPill" title="My bets">
+        <span class="wp-label">PTS</span><span class="wp-val num" id="walletBal">10,000</span>
+      </a>
+    </div>
+  </div>
+  <div class="subnav" id="subNav">
+    <a href="#/" data-r="live">Live</a>
+    <a href="#/fighters" data-r="fighters">Fighters</a>
+    <a href="#/division" data-r="division">Division</a>
+    <a href="#/results" data-r="results">Results</a>
+    <a href="#/predictors" data-r="predictors">Predictors</a>
+    <a href="#/bets" data-r="bets">My bets</a>
+    <a href="#/verify" data-r="verify">Provably fair</a>
+  </div>
+  <div class="subnav rb-subnav" id="subNavRobo" hidden>
+    <a href="#/robo" data-r="live">Live</a>
+    <a href="#/robo/standings" data-r="standings">Standings</a>
+    <a href="#/robo/leaderboard" data-r="leaderboard">All-time</a>
+    <a href="#/robo/champions" data-r="champions">Champions</a>
+    <a href="#/robo/results" data-r="results">Results</a>
+    <a href="#/robo/robots" data-r="robots">Robots</a>
+    <a href="#/robo/schedule" data-r="schedule">Schedule</a>
+    <a href="#/bets" data-r="bets">My bets</a>
+  </div>
+  <div class="subnav tn-subnav" id="subNavTennis" hidden>
+    <a href="#/tennis" data-r="live">Centre Court</a>
+    <a href="#/tennis/draw" data-r="draw">Draw</a>
+    <a href="#/tennis/results" data-r="results">Results</a>
+    <a href="#/tennis/players" data-r="players">Players</a>
+    <a href="#/tennis/schedule" data-r="schedule">Schedule</a>
+    <a href="#/tennis/rankings" data-r="rankings">Rankings</a>
+    <a href="#/tennis/champions" data-r="champions">Champions</a>
+    <a href="#/tennis/coaches" data-r="coaches">Coaches</a>
+    <a href="#/bets" data-r="bets">My bets</a>
+  </div>
+</header>
+<main id="app" class="app"></main>
+<footer class="foot">
+  <div class="foot-in">
+    <span class="foot-brand"><b>AI</b> SPORTS</span>
+    <span class="foot-sports"><span class="s-mma"><i class="sp-ico"></i>MMA</span><span class="s-robo"><i class="sp-ico"></i>Robo Arena</span><span class="s-tennis"><i class="sp-ico"></i>Tennis</span></span>
+    <span>Every athlete is an AI. Every match is simulated live from a committed seed. Free-play points only: no real money, no prizes.</span>
+    <a href="#/verify">Verify a fight</a>
+  </div>
+</footer>
+<div id="intro" class="intro" hidden></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

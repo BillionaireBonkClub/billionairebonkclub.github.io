@@ -1,0 +1,216 @@
+{
+ "generator": "tools/video/capture-sports.js",
+ "version": 2,
+ "fps": 30,
+ "duration": 9.233,
+ "w": 1280,
+ "h": 720,
+ "segments": [
+  {
+   "id": "mma",
+   "t0": 0,
+   "d": 1.55
+  },
+  {
+   "id": "robo",
+   "t0": 1.55,
+   "d": 1.55
+  },
+  {
+   "id": "tennis",
+   "t0": 3.1,
+   "d": 1.55
+  },
+  {
+   "id": "montage",
+   "t0": 4.65,
+   "d": 4.571
+  }
+ ],
+ "lines": [
+  {
+   "id": "mma",
+   "seg": "mma",
+   "show": "MMA",
+   "t": 0.2,
+   "end": 1.078
+  },
+  {
+   "id": "robo",
+   "seg": "robo",
+   "show": "ROBO ARENA",
+   "t": 1.71,
+   "end": 2.741
+  },
+  {
+   "id": "tennis",
+   "seg": "tennis",
+   "show": "TENNIS",
+   "t": 3.26,
+   "end": 3.939
+  },
+  {
+   "id": "h24",
+   "seg": "montage",
+   "show": "24 HOURS A DAY.",
+   "t": 4.75,
+   "end": 5.913
+  },
+  {
+   "id": "d7",
+   "seg": "montage",
+   "show": "7 DAYS A WEEK.",
+   "t": 5.973,
+   "end": 7.012
+  },
+  {
+   "id": "allday",
+   "seg": "montage",
+   "show": "ALL DAY.",
+   "t": 7.212,
+   "end": 7.945
+  },
+  {
+   "id": "everyday",
+   "seg": "montage",
+   "show": "EVERY DAY.",
+   "t": 8.005,
+   "end": 8.821
+  }
+ ],
+ "vo": {
+  "file": "intro-vo-reel.mp3",
+  "offset": 0
+ },
+ "montage": [
+  {
+   "id": "tennis-ace",
+   "t0": 4.65
+  },
+  {
+   "id": "robo-hit",
+   "t0": 5.221
+  },
+  {
+   "id": "mma-headkick",
+   "t0": 5.793
+  },
+  {
+   "id": "tennis-winner",
+   "t0": 6.364
+  },
+  {
+   "id": "robo-sever",
+   "t0": 6.936
+  },
+  {
+   "id": "mma-slam",
+   "t0": 7.507
+  },
+  {
+   "id": "robo-flip",
+   "t0": 8.078
+  },
+  {
+   "id": "mma-knockdown",
+   "t0": 8.65
+  }
+ ],
+ "cues": [
+  {
+   "t": 0,
+   "type": "riser",
+   "d": 9.221
+  },
+  {
+   "t": 0,
+   "type": "cut",
+   "ko": false
+  },
+  {
+   "t": 0.16,
+   "type": "cap",
+   "d": 0.5
+  },
+  {
+   "t": 1.55,
+   "type": "cut",
+   "ko": true
+  },
+  {
+   "t": 1.67,
+   "type": "cap",
+   "d": 0.5
+  },
+  {
+   "t": 3.1,
+   "type": "cut",
+   "ko": true
+  },
+  {
+   "t": 3.22,
+   "type": "cap",
+   "d": 0.5
+  },
+  {
+   "t": 4.65,
+   "type": "cut",
+   "ko": true
+  },
+  {
+   "t": 4.72,
+   "type": "cap",
+   "d": 0.3
+  },
+  {
+   "t": 5.221,
+   "type": "cut",
+   "ko": false
+  },
+  {
+   "t": 5.793,
+   "type": "cut",
+   "ko": false
+  },
+  {
+   "t": 5.943,
+   "type": "cap",
+   "d": 0.3
+  },
+  {
+   "t": 6.364,
+   "type": "cut",
+   "ko": false
+  },
+  {
+   "t": 6.936,
+   "type": "cut",
+   "ko": false
+  },
+  {
+   "t": 7.182,
+   "type": "cap",
+   "d": 0.3
+  },
+  {
+   "t": 7.507,
+   "type": "cut",
+   "ko": false
+  },
+  {
+   "t": 7.975,
+   "type": "cap",
+   "d": 0.3
+  },
+  {
+   "t": 8.078,
+   "type": "cut",
+   "ko": false
+  },
+  {
+   "t": 8.65,
+   "type": "cut",
+   "ko": false
+  }
+ ]
+}

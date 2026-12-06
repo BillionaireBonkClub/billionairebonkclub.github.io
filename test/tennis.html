@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI SPORTS TENNIS — viewer test</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+  html,body{margin:0;height:100%;background:#000;color:#e6e9ee;font:12px/1.3 "Bahnschrift","Segoe UI",system-ui,sans-serif;overflow:hidden}
+  #stage{position:fixed;inset:0}
+  #bar{position:fixed;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(transparent,rgba(0,0,0,.85));display:flex;gap:6px;align-items:center;flex-wrap:wrap;z-index:20}
+  #bar.hidden{display:none}
+  button,select{background:#15181d;color:#e6e9ee;border:1px solid #2e333b;padding:4px 9px;cursor:pointer;font:inherit;letter-spacing:.06em;text-transform:uppercase}
+  button.on{background:#f2b705;color:#111;border-color:#f2b705}
+  input[type=range]{flex:1;min-width:160px;accent-color:#f2b705}
+  #tl{min-width:110px;font-family:monospace}
+  #perf{position:fixed;top:8px;left:8px;background:rgba(0,0,0,.55);padding:2px 7px;font:11px monospace;z-index:20;display:none;white-space:pre}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#050608;z-index:30;font:28px "Bahnschrift SemiBold Condensed",Impact,sans-serif;letter-spacing:.2em}
+  #load i{font-style:normal;color:#f2b705}
+</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="perf"></div>
+<div id="load">AI SPORTS&nbsp;<i>TENNIS</i></div>
+<div id="bar">
+  <button id="play">❚❚</button>
+  <input id="scrub" type="range" min="0" max="100" step="0.05" value="0">
+  <span id="tl">0:00</span>
+  <select id="cam"><option value="">auto cam</option><option>main</option><option>reverse</option><option>side</option><option>low</option><option>close</option><option>overhead</option><option>tele</option><option>net</option></select>
+  <select id="scene"><option>court</option><option>backstage</option><option>tunnel</option><option>interview</option><option>presser</option></select>
+  <button data-s="0.25">¼x</button><button data-s="1" class="on">1x</button><button data-s="4">4x</button><button data-s="16">16x</button>
+  <button id="prevpt">◀ pt</button><button id="nextpt">pt ▶</button><button id="rep">Replay pt</button>
+</div>
+<script type="module">
+import { createTennisViewer } from '/js/tennis/render/viewer.js';
+const Q = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+const seed = Q.get('seed') || 'tennis-1';
+window.__tennis = { ready: false, errors: [] };
+const fmt = (t) => { const s = Math.max(0, Math.floor(t)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+async function getMatch() {
+  if (Q.get('md')) { const r = await fetch(Q.get('md')); if (r.ok) return r.json(); }
+  if (Q.get('mock') !== '1') {
+    // the SIM's data when it exists: a sample file, else simulateMatch, else the render mock
+    const n = Q.get('sample');
+    if (n) { const r = await fetch(`/data/tennis-sample-${n}.json`); if (r.ok) return r.json(); }
+    try {
+      const sim = await import('/js/tennis/sim/match.js');
+      const tour = await import('/js/tennis/tournament.js').catch(() => null);
+      if (tour?.matchArgs && sim.simulateMatch) return sim.simulateMatch(tour.matchArgs(Q.get('day') || '2026-12-05', +(Q.get('slot') || 0)));
+    } catch (e) { /* not there yet */ }
+    try { const r = await fetch('/data/tennis-sample-1.json'); if (r.ok) return r.json(); } catch (e) {}
+  }
+  const { mockMatch } = await import('/js/tennis/render/mock.js');
+  return mockMatch(seed);
+}
+
+if (Q.get('shots') === '1') {
+  const { createStrokeGallery } = await import('/js/tennis/render/gallery.js');
+  $('bar').classList.add('hidden'); $('load').style.display = 'none';
+  createStrokeGallery($('stage'), { u: Q.get('u') != null ? +Q.get('u') : null, lefty: Q.get('lefty') === '1', bh1: Q.get('bh1') === '1', only: Q.get('only') ? Q.get('only').split(',') : null, view: Q.get('view') });
+  window.__tennis.ready = true;
+  await new Promise(() => {});   // gallery only
+}
+const md = await getMatch();
+// v2: mock point tags (until the SIM's t2 data flows): derive from shot data with exaggerated athletics
+if (Q.get('tags') === 'mock') {
+  for (const p of md.points) {
+    const sh = p.shots || [], last = sh[sh.length - 1], rally = sh.filter(s => s.kind !== 'serve');
+    const tags = [];
+    if (p.end === 'winner' && last && (last.kind === 'volley' || last.kind === 'smash' || last.speed >= 30)) { tags.push('boom'); last.boom = true; }
+    if (rally.length >= 9) tags.push('long_rally');
+    if (rally.length >= 5) tags.push('escalation');
+    if (p.big || p.bp || p.sp || p.mp) tags.push('big_point');
+    if (rally.some(s => s.kind === 'volley' || s.kind === 'smash')) tags.push('net_rush');
+    for (const s of rally) { if ((s.q || 0) >= 0.85 && Math.abs(s.from[1]) > 9) s.slide = true; }
+    if (last && last.kind !== 'serve' && p.end !== 'winner' && rally.length > 2) { const s = rally[rally.length - 1]; if ((s.q || 0) > 0.7) { s.dive = true; tags.push('diving'); } }
+    p.tags = tags;
+  }
+}
+const viewer = await createTennisViewer($('stage'), {
+  hud: Q.get('hud') !== '0', quality: Q.get('quality') || undefined, prewarm: Q.get('prewarm') !== '0',
+  onMoment: (m) => console.log('[moment]', m.kind, m.text),
+  onBoom: (b) => { (window.__tennis.boomEvents ||= []).push(b); },
+  onShot: (s) => { window.__tennis.shots = (window.__tennis.shots || 0) + 1; },
+  onScene: (n) => { (window.__tennis.sceneEvents ||= []).push(n); },
+});
+window.__tennis.viewer = viewer;
+const rp = await viewer.load(md);
+if (Q.get('scene')) {
+  const sc = Q.get('scene'), roster = (await import('/js/tennis/roster.js').catch(() => ({}))).ROSTER || md.info || md.playerInfo || [];
+  const pid = Q.get('pid') || md.players[0], opp = Q.get('opp') || md.players[1];
+  let coach = null;
+  if (Q.get('coach') !== '0') { try { const C = await import('/js/tennis/coaches.js'); coach = C.coachFor ? C.coachFor(pid) : null; } catch (e) {} }
+  const o = { player: pid, opponent: opp, coach, t: +(Q.get('st') || 0), dur: +(Q.get('dur') || 30), plan: Q.get('plan') ? Q.get('plan').split('|') : undefined, setting: sc === 'presser' ? 'presser' : 'court', shot: Q.get('shot') || null, talk: Q.get('talk') || null };
+  if (Q.get('prewarm') === '1') await viewer.prewarm();
+  await viewer.setScene(sc === 'presser' ? 'interview' : sc, o);
+  window.__tennis.scene = o;
+}
+if (Q.get('boom')) { const b = viewer.booms()[+Q.get('boom')]; if (b) Q.set('t', String(b.t0 + (+(Q.get('dt') || 0)))); }
+$('scrub').max = rp.duration;
+if (Q.get('ui') === '0') $('bar').classList.add('hidden');
+if (Q.get('cam')) viewer.setCamera(Q.get('cam'), Q.get('player') ? { player: +Q.get('player') } : undefined);
+let t0 = 0;
+if (Q.get('t')) t0 = +Q.get('t');
+if (Q.get('point')) { const p = rp.points[+Q.get('point')]; if (p) t0 = p.t0 + (+(Q.get('dt') || 0)); }
+viewer.show(t0);
+if (Q.get('pause') !== '1') viewer.play(+(Q.get('speed') || 1));
+$('load').style.display = 'none';
+window.__tennis.ready = true;
+if (Q.get('replay')) { const p = rp.points[+Q.get('replay')]; if (p) viewer.replayPoint(+Q.get('replay'), +(Q.get('rate') || 0.5)); }
+
+$('play').onclick = () => { if (viewer.playing) viewer.pause(); else viewer.play(); };
+$('scrub').oninput = (e) => viewer.show(+e.target.value);
+$('cam').onchange = (e) => viewer.setCamera(e.target.value || null);
+$('scene').onchange = async (e) => { const v = e.target.value; let coach = null; try { coach = (await import('/js/tennis/coaches.js')).coachFor(md.players[0]); } catch (er) {} await viewer.setScene(v === 'presser' ? 'interview' : v, { player: md.players[0], opponent: md.players[1], coach, setting: v === 'presser' ? 'presser' : 'court' }); };
+window.addEventListener('keydown', (e) => { const m = { '1': { talk: 'player' }, '2': { talk: 'coach' }, '3': { talk: 'interviewer' }, '0': { talk: null, shot: null }, w: { shot: 'wide' }, t: { shot: 'two' } }[e.key]; if (m) viewer.sceneCue(m); });
+for (const b of document.querySelectorAll('[data-s]')) b.onclick = () => { document.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b)); viewer.setSpeed(+b.dataset.s); if (!viewer.playing) viewer.play(+b.dataset.s); };
+const jump = (d) => { const pa = viewer.pointAt(viewer.time); const k = Math.max(0, Math.min(rp.points.length - 1, (pa.k < 0 ? rp.points.length : pa.k) + d)); viewer.show(rp.points[k].t0 - 6); };
+$('prevpt').onclick = () => jump(-1); $('nextpt').onclick = () => jump(1);
+$('rep').onclick = () => { const pa = viewer.pointAt(viewer.time); viewer.replayPoint(Math.max(0, pa.phase === 'rally' ? pa.k : pa.k - 1), 0.5, { resume: viewer.time }).then(() => viewer.play()); };
+if (Q.get('perf') === '1') $('perf').style.display = 'block';
+setInterval(() => {
+  $('play').textContent = viewer.playing ? '❚❚' : '▶';
+  $('scrub').value = viewer.time;
+  const pa = viewer.pointAt(viewer.time);
+  $('tl').textContent = `${fmt(viewer.time)} / ${fmt(rp.duration)}  pt ${pa.i}`;
+  if (Q.get('perf') === '1') { const s = viewer.stats(); $('perf').textContent = `${s.fps?.toFixed?.(0) ?? '-'} fps  p95 ${s.p95ms?.toFixed?.(1) ?? '-'}ms  cpu ${s.cpuP50ms?.toFixed?.(2) ?? '-'}ms  calls ${s.calls}  tris ${s.tris}  pr ${s.pr}  ${s.tier}`; }
+}, 250);
+</script>
+</body>
+</html>

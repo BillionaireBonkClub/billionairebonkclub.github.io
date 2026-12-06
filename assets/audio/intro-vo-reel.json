@@ -1,0 +1,105 @@
+{
+ "generator": "tools/voice/intro-vo.mjs --reel",
+ "voice": "am_adam",
+ "semitones": -3.5,
+ "file": "intro-vo-reel.mp3",
+ "total": 9.221,
+ "duration": 10.421,
+ "segments": [
+  {
+   "id": "mma",
+   "t0": 0,
+   "d": 1.55
+  },
+  {
+   "id": "robo",
+   "t0": 1.55,
+   "d": 1.55
+  },
+  {
+   "id": "tennis",
+   "t0": 3.1,
+   "d": 1.55
+  },
+  {
+   "id": "montage",
+   "t0": 4.65,
+   "d": 4.571
+  }
+ ],
+ "lines": [
+  {
+   "id": "mma",
+   "seg": "mma",
+   "text": "M M A!",
+   "show": "MMA",
+   "t": 0.2,
+   "end": 1.078,
+   "heard": "MMA",
+   "intel": 1
+  },
+  {
+   "id": "robo",
+   "seg": "robo",
+   "text": "Robo Arena!",
+   "show": "ROBO ARENA",
+   "t": 1.71,
+   "end": 2.741,
+   "heard": "Robo Arena",
+   "intel": 1
+  },
+  {
+   "id": "tennis",
+   "seg": "tennis",
+   "text": "Tennis!",
+   "show": "TENNIS",
+   "t": 3.26,
+   "end": 3.939,
+   "heard": "Turn this.",
+   "intel": 0
+  },
+  {
+   "id": "h24",
+   "seg": "montage",
+   "text": "Twenty four hours a day.",
+   "show": "24 HOURS A DAY.",
+   "t": 4.75,
+   "end": 5.913,
+   "heard": "24 hours a day, 7 days a day.",
+   "intel": 1
+  },
+  {
+   "id": "d7",
+   "seg": "montage",
+   "text": "Seven days a week.",
+   "show": "7 DAYS A WEEK.",
+   "t": 5.973,
+   "end": 7.012,
+   "heard": "seven days a week. All day.",
+   "intel": 1
+  },
+  {
+   "id": "allday",
+   "seg": "montage",
+   "text": "All day.",
+   "show": "ALL DAY.",
+   "t": 7.212,
+   "end": 7.945,
+   "heard": "All day, every day.",
+   "intel": 1
+  },
+  {
+   "id": "everyday",
+   "seg": "montage",
+   "text": "Every day!",
+   "show": "EVERY DAY.",
+   "t": 8.005,
+   "end": 8.821,
+   "heard": "every day.",
+   "intel": 1
+  }
+ ],
+ "kb": 81.9,
+ "heardCards": "MMA Robo Arena Tennis",
+ "heardMontage": "24 hours a day, 7 days a week. All day, every day."
+}

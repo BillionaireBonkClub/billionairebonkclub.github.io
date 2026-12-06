@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI SPORTS · on-chain fight records (test)</title>
+<style>
+  body { background: #0d0f14; color: #dfe3ea; font: 14px/1.45 system-ui, sans-serif; margin: 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } .sub { color: #8a93a6; margin-bottom: 18px; }
+  .fight { background: #161a22; border: 1px solid #262c38; border-radius: 8px; padding: 14px 16px; margin: 0 0 16px; }
+  .head { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .head b { font-size: 16px; } .ok { color: #48d17a; } .bad { color: #ff6363; } .muted { color: #8a93a6; }
+  a { color: #7fb4ff; } code { color: #ffd479; word-break: break-all; }
+  table { border-collapse: collapse; margin: 8px 0; font-variant-numeric: tabular-nums; }
+  th, td { border: 1px solid #2a3140; padding: 3px 8px; text-align: right; } th { background: #1d2230; font-weight: 600; }
+  td:first-child, th:first-child { text-align: left; }
+  .red { color: #ff7a7a; } .blue { color: #7ab8ff; }
+  .grid { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+  #log { color: #8a93a6; white-space: pre-wrap; font: 12px monospace; }
+</style>
+</head>
+<body>
+<h1>On-chain fight records</h1>
+<div class="sub">Reads the publisher's SPL-Memo records over plain JSON-RPC (<code>js/chain/reader.js</code>), re-simulates each fight in this browser and compares the sha256.
+  Params: <code>?season=2&amp;cycles=94,95,96&amp;rpc=URL&amp;publisher=ADDRESS&amp;sim=0</code></div>
+<div id="meta" class="muted"></div>
+<div id="out"></div>
+<div id="log"></div>
+<script type="module">
+import { configure, fightRecord, revealedSeed, PUBLISHER_ADDRESS, explorerAddress } from '../js/chain/reader.js';
+import { buildRecord, RND_KEYS } from '../js/chain/record.js';
+import { loadCareer } from '../js/sim/career.js';
+import { simulateFight } from '../js/sim/engine.js';
+import { seedHash } from '../js/sim/fair.js';
+
+const q = new URLSearchParams(location.search);
+const rpc = q.get('rpc') || 'https://api.devnet.solana.com';
+const publisher = q.get('publisher') || PUBLISHER_ADDRESS;
+configure({ rpc, publisher, cluster: rpc.includes('devnet') ? 'devnet' : 'custom' });
+const season = +(q.get('season') || 2);
+const cycles = (q.get('cycles') || '').split(',').filter(Boolean).map(Number);
+const useSim = q.get('sim') !== '0';
+const $ = s => document.querySelector(s);
+const log = t => { $('#log').textContent += t + '\n'; };
+$('#meta').innerHTML = `RPC <code>${rpc}</code> · publisher <a href="${explorerAddress()}" target="_blank"><code>${publisher}</code></a>`;
+
+async function simRecord(s, cycle, seed) {
+  const car = await loadCareer(cycle);
+  const a = car.fightArgs(cycle);
+  const sd = seed || a.seed;
+  const fd = simulateFight({ red: a.red, blue: a.blue, seed: sd, brains: a.brains, rounds: a.rounds, roundSecs: a.roundSecs, season: s }); // CONTRACT-V5: the season's engine
+  return buildRecord(fd, { season: s, cycle, red: a.mu.red, blue: a.mu.blue, seed: sd, seedHash: seedHash(sd) });
+}
+
+const LBL = { sigLanded: 'Sig landed', sigAtt: 'Sig att', headLanded: 'Head', bodyLanded: 'Body', legLanded: 'Legs', kd: 'KD', td: 'TD', tdAtt: 'TD att', subAtt: 'Sub att', ctrl: 'Ctrl s' };
+function render(r) {
+  const R = r.record, C = r.commit;
+  const el = document.createElement('div'); el.className = 'fight';
+  if (!R) { el.innerHTML = `<b>S${r.season} cycle ${r.cycle}</b> <span class="bad">no result on chain</span> ${r.commitSig ? `<a href="${r.explorer.commit}" target="_blank">commit</a>` : ''}`; return el; }
+  const win = R.winner === null ? 'DRAW' : (R.winner ? R.blue : R.red).toUpperCase();
+  let h = `<div class="head"><b><span class="red">${R.red.toUpperCase()}</span> vs <span class="blue">${R.blue.toUpperCase()}</span></b>
+    <span>S${R.season} · cycle ${R.cycle} · ${R.rounds} × ${R.roundSecs}s</span>
+    <span><b>${win}</b> ${R.winner === null ? '' : 'by ' + R.method} (${R.detail}) R${R.round} ${R.time}s</span>
+    <span class="${r.verified ? 'ok' : 'bad'}">${r.verified ? '✓ verified (' + r.verifiedBy + ')' : '✗ ' + r.problems.join('; ')}</span></div>`;
+  h += `<div>commit <a href="${r.explorer.commit}" target="_blank">${r.commitSig.slice(0, 16)}…</a> (${r.memoBytes.commit} B, seed ${C.mode === 's' ? 'secret' : 'public'}, hash <code>${C.seedHash.slice(0, 16)}…</code>)
+    ${r.revealSig ? `· reveal <a href="${r.explorer.reveal}" target="_blank">${r.revealSig.slice(0, 16)}…</a>` : ''}
+    · result <a href="${r.explorer.result}" target="_blank">${r.resultSig.slice(0, 16)}…</a> (${r.memoBytes.result} B) · sha256 <code>${R.sha.slice(0, 16)}…</code></div>`;
+  h += '<div class="grid">';
+  // judges' cards
+  if (R.roundCards) {
+    const J = R.judges || ['Judge 1', 'Judge 2', 'Judge 3'];
+    h += '<table><tr><th>Round</th>' + J.map(j => `<th>${j}</th>`).join('') + '</tr>';
+    R.roundCards.forEach((rc, i) => { h += `<tr><td>R${i + 1}</td>` + rc.map(c => `<td>${c[0]}-${c[1]}</td>`).join('') + '</tr>'; });
+    if (R.scorecards) h += '<tr><th>Total</th>' + R.scorecards.map(c => `<th>${c[0]}-${c[1]}</th>`).join('') + '</tr>';
+    h += '</table>';
+  } else if (R.scorecards) h += `<div>cards (totals): ${R.scorecards.map(c => c[0] + '-' + c[1]).join(', ')}</div>`;
+  // per-round stats
+  h += '<table><tr><th>Stat</th>';
+  for (let i = 0; i < R.perRound[0].length; i++) h += `<th colspan="2">R${i + 1}</th>`;
+  h += '<th colspan="2">Fight</th></tr>';
+  const tot = { sigLanded: 'sigLanded', sigAtt: 'sigAtt', headLanded: 'headLanded', bodyLanded: 'bodyLanded', legLanded: 'legLanded', kd: 'kdown', td: 'td', tdAtt: 'tdAtt', subAtt: 'subAtt', ctrl: 'ctrlSecs' };
+  for (const k of RND_KEYS) {
+    h += `<tr><td>${LBL[k]}</td>`;
+    for (let i = 0; i < R.perRound[0].length; i++) h += `<td class="red">${R.perRound[0][i][k] ?? '–'}</td><td class="blue">${R.perRound[1][i][k] ?? '–'}</td>`;
+    h += `<td class="red"><b>${R.totals[0][tot[k]] ?? '–'}</b></td><td class="blue"><b>${R.totals[1][tot[k]] ?? '–'}</b></td></tr>`;
+  }
+  h += '</table></div>';
+  if (r.checks.roundSumNotes && r.checks.roundSumNotes.length) h += `<div class="muted">per-round sums vs totals: ${r.checks.roundSumNotes.join('; ')}</div>`;
+  el.innerHTML = h;
+  return el;
+}
+
+window.chainResults = [];
+(async () => {
+  if (!cycles.length) { log('add ?cycles=…'); return; }
+  for (const c of cycles) {
+    const t0 = performance.now();
+    try {
+      const r = await fightRecord(season, c, useSim ? { sim: simRecord } : {});
+      window.chainResults.push({ cycle: c, verified: r.verified, verifiedBy: r.verifiedBy, problems: r.problems, commitSig: r.commitSig, resultSig: r.resultSig, explorer: r.explorer });
+      $('#out').appendChild(render(r));
+      log(`cycle ${c}: ${r.verified ? 'verified ' + r.verifiedBy : 'NOT verified'} in ${Math.round(performance.now() - t0)} ms`);
+      const rs = await revealedSeed(season, c);
+      if (rs) log(`  revealed seed ${rs.seed.slice(0, 16)}… matches commit: ${rs.ok}`);
+    } catch (e) { log(`cycle ${c}: error ${e.message}`); window.chainResults.push({ cycle: c, error: e.message }); }
+  }
+  window.chainDone = true;
+})();
+</script>
+</body>
+</html>

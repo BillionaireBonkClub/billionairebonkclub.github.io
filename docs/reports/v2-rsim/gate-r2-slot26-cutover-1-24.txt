@@ -1,0 +1,38 @@
+15:15:13 server summary ready: 783a09fbe11b074a
+15:15:17 season fold ready: 6 slots (cutover 1:24)
+15:15:17 preview ready: r2 memory lines 0
+15:15:18 MMA live page (dev clock: bout #1, preview)
+15:15:56 MMA bet placed {"id":1,"cycle":1,"marketId":"winner","outcomeId":"red","status":"open"}
+15:16:04 shot shots\robo\gate-01-mma-live-bet.png
+15:16:04 ROBO live page: slot 26 on the fast clock
+15:16:14 shot shots\robo\gate-02-robo-preview-sim.png
+15:16:14 robo markets: winner, method, parts, distance
+15:16:30 robo bets placed: r1:26 winner=bearmarket 250@0.48 | r1:26 parts=over 250@0.57
+15:16:35 shot shots\robo\gate-03-robo-preview-bets.png
+15:16:35 waiting for the lock (intro)
+15:16:39 lock check: wallet refused: Predictions are locked for this match
+15:16:44 shot shots\robo\gate-04-robo-intro-locked.png
+15:16:44 waiting for the match
+15:17:00 shot shots\robo\gate-05-robo-match.png
+15:17:09 after the match: match::REPLAY
+15:17:29 shot shots\robo\gate-06-robo-replay.png
+15:17:41 shot shots\robo\gate-07-robo-vince.png
+15:17:41 timeline: vince 15:17:29 -> result 15:17:33 -> settle 15:17:33 (revealed on Vince's winner line)
+15:17:41 robo bets settled: winner=bearmarket won payout 520.83 | parts=over won payout 438.6
+15:17:41 settle toast shown at 15:17:33 (after Vince)
+15:17:41 bet chip after reveal: WON +459.43
+15:18:11 shot shots\robo\gate-08-robo-result.png
+15:18:13 verify: verify:ok 783a09fbe11b074a
+15:18:14 slot engine (page routing): r2 (cutover 1:24)
+15:18:46 shot shots\robo\gate-10-robo-betcard.png
+15:18:56 shot shots\robo\gate-11-robo-standings.png
+15:19:03 shot shots\robo\gate-12-robo-results.png
+15:19:06 shot shots\robo\gate-13-robo-robots.png
+15:19:09 shot shots\robo\gate-14-robo-robot-gasfee.png
+15:19:12 shot shots\robo\gate-15-robo-schedule.png
+15:19:15 shot shots\robo\gate-16-my-bets.png
+15:19:15 MMA: waiting for MMA settlement of bout #1 (settleOld, real clock)
+15:19:15 MMA bet settled by MMA: {"cycle":1,"status":"won","payout":270.27,"sport":null}
+15:19:41 shot shots\robo\gate-17-mma-live-after.png
+15:19:41 console errors: 0
+15:19:41 GATE GREEN

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI SPORTS — viewer test</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;background:#000;color:#dfe6ef;font:12px/1.3 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+  #stage{position:fixed;inset:0}
+  #ui{position:fixed;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(transparent,rgba(0,0,0,.75));display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  #ui.hidden{display:none}
+  button{background:#141922;color:#dfe6ef;border:1px solid #2b3442;border-radius:4px;padding:4px 8px;cursor:pointer;font:inherit}
+  button.on{background:#1f5bd8;border-color:#4a7fff}
+  input[type=range]{flex:1;min-width:200px}
+  #fps{position:fixed;top:6px;right:8px;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:4px;font:12px monospace}
+  #fps.hidden{display:none}
+  #info{position:fixed;top:6px;left:8px;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:4px;font:12px monospace}
+  #info.hidden{display:none}
+  .sep{width:1px;height:20px;background:#333;margin:0 4px}
+</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="fps">-- fps</div>
+<div id="info">loading…</div>
+<div id="ui">
+  <span id="modes"></span><span class="sep"></span>
+  <span id="cams"></span><span class="sep"></span>
+  <button id="play">❚❚</button>
+  <input id="scrub" type="range" min="0" max="120" step="0.05" value="0">
+  <span id="tlabel" style="min-width:70px;font-family:monospace">0.00</span>
+</div>
+<script type="module">
+import { createViewer } from '../js/render/viewer.js';
+import { mockFight, MOCK_RED, MOCK_BLUE } from './mock-fight.js';
+
+const Q = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+if (Q.get('ui') === '0') { $('ui').classList.add('hidden'); $('info').classList.add('hidden'); }
+if (Q.get('fps') === '0') $('fps').classList.add('hidden');
+
+// ---- fight data: real engine + roster if present (unless ?mock=1), else the mock
+let fight, red, blue, source = 'mock';
+if (Q.get('mock') !== '1') {
+  try {
+    const [eng, ros] = await Promise.all([import('../js/sim/engine.js'), import('../js/sim/roster.js')]);
+    const R = ros.ROSTER;
+    red = Q.get('red') ? ros.getFighter(Q.get('red')) : R[0];
+    blue = Q.get('blue') ? ros.getFighter(Q.get('blue')) : R[1];
+    fight = eng.simulateFight({ red, blue, seed: Q.get('seed') || 'viewer-test-1', rounds: +(Q.get('rounds') || 3), roundSecs: 60 });
+    source = 'engine';
+  } catch (e) { console.warn('[viewer.html] engine/roster unavailable, using mock:', e.message); }
+}
+if (!fight) { fight = mockFight(+(Q.get('seed') || 7)); red = MOCK_RED; blue = MOCK_BLUE; }
+
+const viewer = await createViewer($('stage'), { debug: Q.get('debug') || '' });
+await viewer.load(fight, red, blue);
+window.viewer = viewer; window.fight = fight;
+if (Q.get('campos')) viewer.debugCam = { pos: Q.get('campos').split(',').map(Number), tgt: (Q.get('camtgt') || '0,1,0').split(',').map(Number), fov: +(Q.get('fov') || 35) };
+
+const res = fight.result || {};
+// backstage screen content: from the career when the sim provides it, else a sample
+let BS_LAST = Q.get('nolast') === '1' ? null : { result: 'W', method: 'KO', round: 1, time: 42, oppId: 'haymaker', oppName: 'HAYMAKER', detail: 'Head kick at 0:42 of round 1' };
+let BS_CAMP = Q.get('nolast') === '1' ? null : { focus: 'takedown_defence', text: 'Shot on twice when backed to the fence. Camp drilled sprawls and cage wrestling: back off the fence, underhooks first.' };
+try {
+  const car = await import('../js/sim/career.js');
+  if (car.loadCareer && Q.get('career') === '1') {
+    const C = await car.loadCareer(Q.has('cycle') ? +Q.get('cycle') : 50);
+    const id = (+(Q.get('corner') || 0) ? blue : red).id;
+    const lf = C.lastFight?.(id); if (lf) BS_LAST = lf;
+    const br = C.brains?.[id]; if (br?.camp) BS_CAMP = br.camp;
+    console.log('[viewer.html] career cycle', C.cycle, 'lastFight', JSON.stringify(lf), 'camp', JSON.stringify(br?.camp));
+  }
+} catch (e) { console.warn('[viewer.html] career unavailable:', e.message); }
+const finT = fight.events.find(e => e.type === 'stoppage')?.t ?? fight.duration;
+const replayWin = { from: Math.max(0, finT - 4), to: Math.min(fight.duration + 1.5, finT + 1.5) };
+const RANGES = { desk: [0, 30], backstage: [0, 30], preview: [0, 120], walkout: [0, 60], fight: [0, fight.duration + 8], break: [0, 20], replay: [replayWin.from, replayWin.to], result: [0, 30] };
+const RATE = { replay: 0.35 };
+
+let mode = Q.get('mode') || 'fight';
+if (Q.has('tf')) Q.set('t', String(finT + +Q.get('tf')));   // ?tf=x : x seconds after the finish
+let t = Q.has('t') ? +Q.get('t') : RANGES[mode][0];
+let target = Q.has('t') ? t : null;            // freeze at this time once reached
+const lead = +(Q.get('lead') || 0);             // play `lead` seconds into ?t (to show impact FX), then freeze
+if (target != null && lead > 0) t = target - lead;
+let playing = Q.get('pause') === '1' ? false : true;
+if (Q.get('cam')) viewer.setCameraMode(Q.get('cam'));
+
+$('info').textContent = `fight: ${source} · robot: ${viewer.robotIsMock ? 'mock' : 'robot.js'} · ${red.name} vs ${blue.name} · ${res.method || ''} R${res.round || ''} ${res.time != null ? res.time.toFixed(1) : ''}s · ${fight.duration.toFixed(1)}s`;
+
+function setMode(m) { mode = m; const [a, b] = RANGES[m]; t = a; target = null; $('scrub').min = a; $('scrub').max = b; refreshButtons(); }
+const modesEl = $('modes'), camsEl = $('cams');
+for (const m of Object.keys(RANGES)) { const b = document.createElement('button'); b.textContent = m; b.dataset.mode = m; b.onclick = () => setMode(m); modesEl.appendChild(b); }
+for (const c of ['auto', 'wide', 'red', 'blue', 'top']) { const b = document.createElement('button'); b.textContent = c; b.dataset.cam = c; b.onclick = () => { viewer.setCameraMode(c); camMode = c; refreshButtons(); }; camsEl.appendChild(b); }
+let camMode = Q.get('cam') || 'auto';
+function refreshButtons() {
+  for (const b of modesEl.children) b.classList.toggle('on', b.dataset.mode === mode);
+  for (const b of camsEl.children) b.classList.toggle('on', b.dataset.cam === camMode);
+  $('play').textContent = playing ? '❚❚' : '▶';
+}
+$('scrub').min = RANGES[mode][0]; $('scrub').max = RANGES[mode][1];
+$('play').onclick = () => { playing = !playing; target = null; refreshButtons(); };
+$('scrub').oninput = (e) => { t = +e.target.value; target = null; };
+refreshButtons();
+window.addEventListener('keydown', (e) => { if (e.code === 'Space') { playing = !playing; refreshButtons(); } });
+
+let last = performance.now(), frames = 0, fpsT = last;
+let shotForced = false, fxNext = 0;
+const THREE_ = await import('three');
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (playing) {
+    t += dt * (RATE[mode] || 1);
+    if (target != null && t >= target) { t = target; }
+    const [a, b] = RANGES[mode];
+    if (t > b) t = mode === 'preview' ? a : b;
+  }
+  const deskSpeaker = Q.get('speaker') || (Q.get('speaker') === null ? (Math.floor(t / 6) % 2 ? 'nina' : 'rex') : null);
+  const brk = { round: +(Q.get('round') || 1), rounds: fight.rounds || +(Q.get('rounds') || 3) };
+  const extra = mode === 'replay' ? replayWin : mode === 'break' ? (Q.get('breakReplay') === '1' ? { ...brk, replay: replayWin } : brk)
+    : mode === 'backstage' ? { corner: +(Q.get('corner') || 0), fighter: +(Q.get('corner') || 0) ? blue : red, lastFight: BS_LAST, camp: BS_CAMP }
+    : mode === 'desk' ? { speaker: Q.get('speaker') === 'none' ? null : deskSpeaker }
+    : mode === 'walkout' ? { title: Q.get('title') === '1' }
+    : mode === 'result' ? (['KO', 'TKO', 'SUB'].includes(res.method) ? { early: true, rounds: fight.rounds } : { decision: true, rounds: fight.rounds, readAt: 10 }) : {};
+  viewer.show(mode, t, extra);
+  if (Q.get('shot') && !shotForced) { viewer.director.cut(Q.get('shot'), { who: +(Q.get('who') || 0), hold: 1e9, force: true, az0: 0.5 }); shotForced = true; }
+  if (Q.get('fxdemo') === '1' && !fxNext) {           // synthetic FX for visual checks: fire once, then hang in slow motion
+    fxNext = 1; viewer.setFxTimeScale(+(Q.get('fxscale') || 0.02));
+    const p = new THREE_.Vector3(); viewer.robots[1].getJointWorld('head', p);
+    const a = viewer.robots[0].group.position, d = new THREE_.Vector3(p.x - a.x, 0, p.z - a.z).normalize();
+    viewer.fx.impact(p, d, 1, true, 'landed'); if (Q.get('kd') === '1') viewer.fx.knockdown();
+    viewer.fx.fountain(new THREE_.Vector3(-3.2, 0.02, 3.2), 1.0, 1);
+  }
+  $('scrub').value = t; $('tlabel').textContent = t.toFixed(2);
+  frames++;
+  if (now - fpsT > 500) { $('fps').textContent = `${(frames * 1000 / (now - fpsT)).toFixed(0)} fps`; frames = 0; fpsT = now; }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.viewerReady = true;
+if (Q.get('stats') === '1') setTimeout(() => { const i = viewer.renderer.info; console.log('STATS calls', i.render.calls, 'tris', i.render.triangles, 'geoms', i.memory.geometries, 'tex', i.memory.textures, 'programs', i.programs.length); }, 6000);
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+<!DOCTYPE html><html><body style="margin:0"><script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">import * as THREE from 'three';import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+const r=new THREE.WebGLRenderer();r.setSize(innerWidth,innerHeight);document.body.appendChild(r.domElement);const s=new THREE.Scene();const c=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,100);c.position.z=3;s.add(new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshNormalMaterial()));r.render(s,c);console.log('ok',THREE.REVISION)</script></body></html>

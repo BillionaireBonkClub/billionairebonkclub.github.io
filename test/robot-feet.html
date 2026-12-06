@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI Sports — foot planting check</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d12; color: #d8dde6; font: 12px system-ui, sans-serif; overflow: hidden; }
+  #c { position: fixed; inset: 0; }
+  #rep { position: fixed; left: 10px; top: 10px; background: rgba(10,12,16,.85); padding: 8px 10px; border-radius: 6px; font: 12px ui-monospace, Consolas, monospace; white-space: pre; }
+</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/addons/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="rep"></div>
+<script type="module">
+// Usage: /test/robot-feet.html?seg=blitz&view=side&plant=1&n=9&from=3.4&to=4.2&look=0&st=orthodox
+//  seg = all | shuffle | lateral | blitz | exit | circle | stop  (which part of the scripted path to show as ghosts)
+//  The page simulates the whole path at 120 Hz (acceleration-limited like the sim), poses ONE robot frame by frame
+//  (so the stateful planter sees continuous time) and measures how far each foot moves while it is on the floor.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createRobot } from '/js/render/robot.js';
+const Q = new URLSearchParams(location.search);
+const qn = (k, d) => (Q.has(k) ? +Q.get(k) : d);
+
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+renderer.setSize(innerWidth, innerHeight); renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#0b0d12');
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.6;
+const sun = new THREE.DirectionalLight('#fff1e0', 3); sun.position.set(5, 9, 6); scene.add(sun, new THREE.HemisphereLight('#9ab', '#111', 0.9));
+// floor grid (10 cm)
+const grid = new THREE.GridHelper(20, 200, 0x445066, 0x222a38); scene.add(grid);
+
+const ROSTER = [
+  { primary: '#c8102e', secondary: '#f2f2f2', accent: '#00e5ff', head: 'visor', build: 'medium', finish: 'gloss', decal: 'stripes', number: 7, style: 'muay_thai' },
+  { primary: '#1f4fd1', secondary: '#ffcc00', accent: '#ffd400', head: 'horned', build: 'heavy', finish: 'matte', decal: 'number', number: 1, style: 'wrestler' },
+  { primary: '#6a1bd1', secondary: '#f5f5f5', accent: '#e040fb', head: 'mono', build: 'light', finish: 'chrome', decal: 'circuit', number: 5, style: 'kickboxer' },
+];
+const LOOK = ROSTER[qn('look', 0) % ROSTER.length];
+const stance = Q.get('st') || 'orthodox';
+const plant = Q.get('plant') !== '0';
+
+// ---- scripted path: [t0, t1, targetFwd(world z), targetLat(world x), yawRate, name]
+const SEGS = [
+  [0.0, 0.8, 0, 0, 0, 'still'],
+  [0.8, 2.4, 0.9, 0, 0, 'shuffle'],
+  [2.4, 3.5, 0, -0.9, 0, 'lateral'],
+  [3.5, 3.95, 4.0, 0, 0, 'blitz'],
+  [3.95, 4.5, -3.0, 0, 0, 'exit'],
+  [4.5, 6.3, 0, 1.0, 0.65, 'circle'],
+  [6.3, 7.3, 0, 0, 0, 'stop'],
+];
+const HZ = 120, ACC = 14;
+const path = [];
+{
+  let x = 0, z = 0, vx = 0, vz = 0, yaw = 0, ph = 0;
+  for (let i = 0; i <= 7.3 * HZ; i++) {
+    const t = i / HZ;
+    const sg = SEGS.find(s => t >= s[0] && t < s[1]) || SEGS[SEGS.length - 1];
+    // targets are in the fighter's frame (fwd along facing, lat to the left/+X)
+    const sy = Math.sin(yaw), cy = Math.cos(yaw);
+    const tvx = sg[2] * sy + sg[3] * cy, tvz = sg[2] * cy - sg[3] * sy;
+    let ax = (tvx - vx) * HZ, az = (tvz - vz) * HZ; const al = Math.hypot(ax, az);
+    if (al > ACC) { ax *= ACC / al; az *= ACC / al; }
+    vx += ax / HZ; vz += az / HZ;
+    const dx = vx / HZ, dz = vz / HZ;
+    x += dx; z += dz; ph += Math.hypot(dx, dz); yaw += sg[4] / HZ;
+    const fwd = vx * Math.sin(yaw) + vz * Math.cos(yaw), side = -vx * Math.cos(yaw) + vz * Math.sin(yaw);
+    path.push({ t, x, z, yaw, fwd, side, speed: Math.hypot(vx, vz), phase: ph, seg: sg[5] });
+  }
+}
+const sampleAt = (p) => ({ time: p.t, pos: 'stand', stance, guard: 0.85, partnerDist: 1.6,
+  move: Q.get('nophase') ? { fwd: p.fwd, side: p.side } : { fwd: p.fwd, side: p.side, speed: p.speed, phase: p.phase } });
+
+// ---- measure with one robot posed every tick
+const R = createRobot(LOOK, { style: LOOK.style, plant });
+scene.add(R.group);
+const v = new THREE.Vector3();
+const stat = {};
+const prev = { L: null, R: null };
+const minY = { L: 1, R: 1 };
+const rec = [];
+for (const p of path) {
+  R.group.position.set(p.x, 0, p.z); R.group.rotation.y = p.yaw;
+  const PP = R.pose(sampleAt(p));
+  if (Q.has('dbg') && p.t > +Q.get('dbg') - 0.05 && p.t < +Q.get('dbg') + 0.03) console.log(p.t.toFixed(3), 'v', p.fwd.toFixed(2), p.side.toFixed(2), 'L', R._pl.L.mode, PP.__g && JSON.stringify(PP.__g.L), PP.LF.map(x => x.toFixed(3)).join(','), 'R', R._pl.R.mode, PP.RF.map(x => x.toFixed(3)).join(','), R._pl.R.t0, PP.__g && JSON.stringify(PP.__g.R));
+  const f = {};
+  for (const k of ['L', 'R']) { if (Q.get('pt') === 'ankle') { R.bones['foot' + k].updateWorldMatrix(true, false); R.bones['foot' + k].getWorldPosition(v); } else R.getJointWorld(k === 'L' ? 'lfoot' : 'rfoot', v); f[k] = v.clone(); minY[k] = Math.min(minY[k], v.y); }
+  rec.push(f);
+}
+for (let i = 1; i < rec.length; i++) {
+  const sg = path[i].seg; const S = stat[sg] || (stat[sg] = { dist: 0, slide: 0, maxV: 0, n: 0 });
+  S.dist += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
+  for (const k of ['L', 'R']) {
+    const a = rec[i - 1][k], b = rec[i][k];
+    const grounded = a.y < minY[k] + 0.012 && b.y < minY[k] + 0.012;
+    if (!grounded) continue;
+    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    S.slide += d; S.maxV = Math.max(S.maxV, d * HZ); S.n++;
+    if (d * HZ > 1.0) (window.__ev = window.__ev || []).push(`${path[i].t.toFixed(3)} ${k} ${(d * HZ).toFixed(2)}m/s y=${b.y.toFixed(3)}`);
+  }
+}
+let txt = `plant=${plant} stance=${stance} phase=${!Q.get('nophase')}\nseg       travel  grounded-slide  max slide speed\n`;
+for (const [k, S] of Object.entries(stat)) txt += `${k.padEnd(9)} ${S.dist.toFixed(2).padStart(5)} m   ${(S.slide * 100).toFixed(1).padStart(6)} cm      ${S.maxV.toFixed(2)} m/s\n`;
+document.getElementById('rep').textContent = txt;
+console.log(txt); console.log((window.__ev || []).slice(0, 40).join(String.fromCharCode(10)));
+
+// ---- footprints: a dot for every tick a foot is on the floor (planted feet = tight clusters, slides = streaks)
+const view = Q.get('view') || 'side'; console.log('VIEW', view);
+const asp = innerWidth / innerHeight;
+if (view === 'prints') {
+  const geo = new THREE.CircleGeometry(0.012, 8);
+  const mL = new THREE.MeshBasicMaterial({ color: 0x33ddff }), mR = new THREE.MeshBasicMaterial({ color: 0xff5533 }), mP = new THREE.MeshBasicMaterial({ color: 0x999999 });
+  rec.forEach((f, i) => {
+    for (const k of ['L', 'R']) { if (f[k].y > minY[k] + 0.012) continue; const m = new THREE.Mesh(geo, k === 'L' ? mL : mR); m.rotation.x = -Math.PI / 2; m.position.set(f[k].x, 0.002, f[k].z); scene.add(m); }
+    if (i % 6 === 0) { const m = new THREE.Mesh(geo, mP); m.scale.setScalar(0.5); m.rotation.x = -Math.PI / 2; m.position.set(path[i].x, 0.001, path[i].z); scene.add(m); }
+  });
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of path) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+  const h = Math.max((z1 - z0), (x1 - x0) * asp) / 2 + 0.4;
+  const cam = new THREE.OrthographicCamera(-h, h, h / asp, -h / asp, 0.1, 100);
+  cam.position.set((x0 + x1) / 2, 20, (z0 + z1) / 2); cam.up.set(-1, 0, 0); cam.lookAt((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  R.group.visible = false; renderer.render(scene, cam); window.__done = true;
+} else {
+// ---- ghosts: robots at n instants across the chosen window, at their real root positions.
+// strip=1 spreads them along the screen by whole 10 cm grid steps, so a planted foot sits on the same grid line in each panel.
+const segName = Q.get('seg') || 'blitz';
+const sgDef = SEGS.find(s => s[5] === segName) || SEGS[3];
+const from = qn('from', sgDef[0]), to = qn('to', sgDef[1]), n = qn('n', 7);
+const SP = qn('strip', 0) ? qn('sp', 1.2) : 0;
+R.group.visible = false;
+const right = view === 'front' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, -1);
+for (let g = 0; g < n; g++) {
+  const tg = from + (to - from) * (n === 1 ? 0 : g / (n - 1));
+  const G = createRobot(LOOK, { style: LOOK.style, plant });
+  const off = right.clone().multiplyScalar(g * SP);
+  for (const p of path) {
+    if (p.t < tg - 0.6) continue; if (p.t > tg) break;
+    G.group.position.set(p.x + off.x, 0, p.z + off.z); G.group.rotation.y = p.yaw; G.pose(sampleAt(p));
+  }
+  scene.add(G.group);
+  G.group.updateWorldMatrix(true, true);
+  for (const k of ['lfoot', 'rfoot']) {
+    G.getJointWorld(k, v);
+    if (v.y < 0.07) { const m = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.05, 20), new THREE.MeshBasicMaterial({ color: k === 'lfoot' ? 0x33ddff : 0xff5533, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.set(v.x, 0.003, v.z); scene.add(m); }
+  }
+  if (!SP) G.group.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.3 + 0.7 * (g / (n - 1)); } });
+}
+const p0 = path.find(p => p.t >= from), p1 = path.find(p => p.t >= to) || path[path.length - 1];
+const span = right.clone().multiplyScalar((n - 1) * SP);
+const cx = (p0.x + p1.x + span.x) / 2, cz = (p0.z + p1.z + span.z) / 2;
+const half = Math.max(1.5, Math.hypot(p1.x - p0.x + span.x, p1.z - p0.z + span.z) / 2 + 0.8);
+const cam = new THREE.OrthographicCamera(-half, half, half / asp, -half / asp, 0.1, 100);
+const el = qn('el', 12) * Math.PI / 180;
+if (view === 'top') { cam.position.set(cx, 20, cz + 0.001); cam.lookAt(cx, 0, cz); }
+else if (view === 'front') { cam.position.set(cx, 0.9 + 20 * Math.sin(el), cz + 20 * Math.cos(el)); cam.lookAt(cx, 0.9, cz); }
+else { cam.position.set(cx + 20 * Math.cos(el), 0.9 + 20 * Math.sin(el), cz); cam.lookAt(cx, 0.9, cz); }
+const hy = Math.max(1.25, half / asp); cam.top = hy; cam.bottom = -hy; cam.left = -hy * asp; cam.right = hy * asp; cam.updateProjectionMatrix();
+renderer.render(scene, cam);
+window.__done = true;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+15:19:56 server summary ready: 19ca83a6d0e87575
+15:20:01 season fold ready: 2 slots 
+15:20:02 MMA live page (dev clock: bout #1, preview)
+15:20:44 MMA bet placed {"id":1,"cycle":1,"marketId":"winner","outcomeId":"red","status":"open"}
+15:20:54 shot shots\robo\gate-01-mma-live-bet.png
+15:20:54 ROBO live page: slot 22 on the fast clock
+15:21:06 shot shots\robo\gate-02-robo-preview-sim.png
+15:21:06 robo markets: winner, method, parts, distance
+15:21:11 robo bets placed: r1:22 winner=burnaddress 250@0.48 | r1:22 parts=over 250@0.58
+15:21:14 shot shots\robo\gate-03-robo-preview-bets.png
+15:21:14 waiting for the lock (intro)
+15:21:29 lock check: wallet refused: Predictions are locked for this match
+15:21:37 shot shots\robo\gate-04-robo-intro-locked.png
+15:21:37 waiting for the match
+15:22:14 shot shots\robo\gate-05-robo-match.png
+15:22:19 after the match: post:vince:
+15:22:24 shot shots\robo\gate-06-robo-vince.png
+15:22:28 timeline: vince 15:22:19 -> result 15:22:28 -> settle 15:22:28 (revealed at the schedule bound)
+15:22:28 robo bets settled: winner=burnaddress lost payout 0 | parts=over lost payout 0
+15:22:28 settle toast shown at 15:22:28 (after Vince)
+15:22:28 bet chip after reveal: LOST −500
+15:22:44 shot shots\robo\gate-07-robo-result.png
+15:22:44 verify: verify:ok 19ca83a6d0e87575
+15:22:44 slot engine (page routing): r1 
+15:23:18 shot shots\robo\gate-09-robo-betcard.png
+15:23:26 shot shots\robo\gate-10-robo-standings.png
+15:23:33 shot shots\robo\gate-11-robo-results.png
+15:23:36 shot shots\robo\gate-12-robo-robots.png
+15:23:40 shot shots\robo\gate-13-robo-robot-gasfee.png
+15:23:43 shot shots\robo\gate-14-robo-schedule.png
+15:23:46 shot shots\robo\gate-15-my-bets.png
+15:23:46 MMA: waiting for MMA settlement of bout #1 (settleOld, real clock)
+15:23:46 MMA bet settled by MMA: {"cycle":1,"status":"won","payout":270.27,"sport":null}
+15:24:15 shot shots\robo\gate-16-mma-live-after.png
+15:24:15 console errors: 0
+15:24:15 GATE GREEN

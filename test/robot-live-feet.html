@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>AI Sports — live foot-slide check</title>
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/addons/" } }</script>
+</head><body style="background:#111;color:#ddd;font:12px monospace"><pre id="o">running…</pre>
+<script type="module">
+// Plays a real simulated fight through playback.sampleFight at 60 Hz, poses both robots and measures how far
+// each foot moves while it is on the floor. Usage: /test/robot-live-feet.html?red=lotus&blue=razorfan&from=0&to=60&plant=1
+import * as THREE from 'three';
+import { simulateFight } from '/js/sim/engine.js';
+import { ROSTER, getFighter } from '/js/sim/roster.js';
+import { sampleFight } from '/js/render/playback.js';
+import { createRobot } from '/js/render/robot.js';
+const Q = new URLSearchParams(location.search);
+const red = Q.get('red') ? getFighter(Q.get('red')) : ROSTER[0], blue = Q.get('blue') ? getFighter(Q.get('blue')) : ROSTER[1];
+const fight = simulateFight({ red, blue, seed: Q.get('seed') || 'viewer-test-1', rounds: 2, roundSecs: 60 });
+const plant = Q.get('plant') !== '0';
+const R = [createRobot(red.look, { style: red.style, plant }), createRobot(blue.look, { style: blue.style, plant })];
+const from = +(Q.get('from') || 0), to = Math.min(+(Q.get('to') || 60), fight.duration || 120), HZ = 60;
+const v = new THREE.Vector3();
+const st = [{ gait: 0, slideG: 0, slideA: 0, maxG: 0, n: 0, travel: 0 }, { gait: 0, slideG: 0, slideA: 0, maxG: 0, n: 0, travel: 0 }];
+let prev = [null, null];
+const ev = [];
+for (let t = from; t <= to; t += 1 / HZ) {
+  const [a, b, roots] = sampleFight(fight, t);
+  const S = [a, b];
+  for (let i = 0; i < 2; i++) {
+    const r = R[i], s = S[i];
+    r.group.position.set(roots[i].x, 0, roots[i].z); r.group.rotation.y = roots[i].yaw;
+    const P = r.pose(s);
+    const f = {};
+    for (const k of ['L', 'R']) { r.bones['foot' + k].updateWorldMatrix(true, false); r.bones['foot' + k].getWorldPosition(v); f[k] = v.clone(); }
+    const standing = (s.pos === 'stand' || s.pos === 'stunned');
+    if (prev[i] && standing) {
+      st[i].travel += Math.hypot(roots[i].x - prev[i].x, roots[i].z - prev[i].z);
+      for (const k of ['L', 'R']) {
+        const p0 = prev[i].f[k], p1 = f[k];
+        if (p0.y > 0.1 || p1.y > 0.1) continue;       // ankle on the floor (flat foot ~0.085, toes ~0.09-0.1)
+        const d = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+        const stance = P.__g ? P.__g[k].st : true;
+        if (!stance) continue;
+        if (s.action) st[i].slideA += d; else { st[i].slideG += d; st[i].maxG = Math.max(st[i].maxG, d * HZ); if (d * HZ > 0.6 && ev.length < 30) ev.push(`${t.toFixed(2)} f${i}${k} ${(d * HZ).toFixed(2)}m/s spd=${(s.move.speed || 0).toFixed(2)} r=${s.react?.kind || '-'} pos=${s.pos} g=${P.__g ? 1 : 0} w=${(s.wobble||0).toFixed(2)} prevAct=${prev[i].act || '-'}`); }
+      }
+    }
+    prev[i] = { x: roots[i].x, z: roots[i].z, f, act: s.action?.tech };
+  }
+}
+const txt = `${red.id} vs ${blue.id}  t=${from}..${to}  plant=${plant}\n` + st.map((x, i) => `fighter ${i}: travel ${x.travel.toFixed(1)} m | floor slide w/o action ${(x.slideG * 100).toFixed(1)} cm (max ${x.maxG.toFixed(2)} m/s) | during actions ${(x.slideA * 100).toFixed(1)} cm`).join('\n') + '\n' + ev.join('\n');
+document.getElementById('o').textContent = txt; console.log(txt);
+</script></body></html>

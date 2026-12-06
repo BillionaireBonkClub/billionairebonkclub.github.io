@@ -1,0 +1,13 @@
+.. 10 checked (10 ok, 0 bad), slot 50, 25 s
+.. 20 checked (20 ok, 0 bad), slot 60, 53 s
+.. 30 checked (30 ok, 0 bad), slot 70, 92 s
+.. 40 checked (40 ok, 0 bad), slot 80, 133 s
+.. 50 checked (50 ok, 0 bad), slot 90, 170 s
+.. 60 checked (60 ok, 0 bad), slot 100, 198 s
+.. 70 checked (70 ok, 0 bad), slot 110, 231 s
+.. 80 checked (80 ok, 0 bad), slot 120, 291 s
+.. 90 checked (90 ok, 0 bad), slot 130, 372 s
+.. 100 checked (100 ok, 0 bad), slot 140, 425 s
+.. 110 checked (110 ok, 0 bad), slot 150, 464 s
+.. 120 checked (120 ok, 0 bad), slot 160, 507 s
+r1 verify season 1 slots 41..286/1: 126 identical, 0 mismatched, 120 not in Blob (engine r1)

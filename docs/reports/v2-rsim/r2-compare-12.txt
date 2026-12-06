@@ -1,0 +1,2 @@
+r1: 36 matches | methods PIT 56%, KO 36%, JUDGES 8% | mean end 98 s | favourite (build prior) wins 47% | memory lines/match 0.00 | winner form - field mean n/a | stalls/match 0.75
+r2: 36 matches | methods PIT 56%, KO 36%, JUDGES 8% | mean end 110 s | favourite (build prior) wins 53% | memory lines/match 3.03 | winner form - field mean 0.048 | stalls/match 0.94

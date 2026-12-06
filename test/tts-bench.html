@@ -1,0 +1,67 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>AI Sports · Kokoro TTS bench</title>
+<style>body{font:14px system-ui;background:#0b0f16;color:#dde;padding:20px}pre{white-space:pre-wrap}</style></head>
+<body>
+<h2>Kokoro-82M in a worker: load time, real-time factor, main-thread frame impact</h2>
+<p>Query: <code>?device=wasm|webgpu&amp;dtype=q8|fp32|q4f16&amp;play=1</code></p>
+<pre id="out">starting…</pre>
+<script type="module">
+const out = document.getElementById('out');
+const qs = new URLSearchParams(location.search);
+const log = (s) => { out.textContent += '\n' + s; console.log(s); };
+const R = window.__bench = { done: false };
+// main-thread frame monitor (what the 3D view would feel)
+const frames = []; let last = performance.now(), mark = 'idle';
+(function loop(t) { frames.push([mark, t - last]); last = t; requestAnimationFrame(loop); })(last);
+const fstats = (m) => { const d = frames.filter(f => f[0] === m).map(f => f[1]).sort((a, b) => a - b); if (!d.length) return null; const avg = d.reduce((a, b) => a + b, 0) / d.length; return { n: d.length, avgMs: +avg.toFixed(2), p95Ms: +d[Math.floor(d.length * 0.95)].toFixed(2), maxMs: +d[d.length - 1].toFixed(2) }; };
+await new Promise(r => setTimeout(r, 1500));
+const w = new Worker(new URL('../js/audio/tts-worker.js', import.meta.url), { type: 'module' });
+const pending = new Map(); let ready;
+const readyP = new Promise(r => ready = r);
+let dl = {};
+w.onmessage = (e) => {
+  const m = e.data;
+  if (m.type === 'progress') { dl[m.file] = [m.loaded, m.total]; }
+  else if (m.type === 'ready') ready(m);
+  else if (m.type === 'audio') pending.get(m.id)?.(m);
+  else if (m.type === 'error') { log('ERROR ' + m.message); if (m.id == null) { R.error = m.message; R.done = true; } pending.get(m.id)?.(m); }
+};
+const t0 = performance.now(); mark = 'load';
+log(`crossOriginIsolated=${self.crossOriginIsolated} gpu=${!!navigator.gpu} cores=${navigator.hardwareConcurrency}`);
+w.postMessage({ type: 'init', device: qs.get('device') || 'wasm', dtype: qs.get('dtype') || undefined });
+const rd = await readyP;
+R.load = { ...rd, wallMs: Math.round(performance.now() - t0), bytes: Object.values(dl).reduce((a, [, t]) => a + (t || 0), 0) };
+log('ready ' + JSON.stringify(R.load));
+const lines = [
+  ['am_michael', 1.0, 'Round one! Here we go!'],
+  ['am_michael', 1.15, 'DOWN GOES Brickhouse! What a right hand from Sovereign!'],
+  ['af_heart', 1.0, 'Interesting. Temple\'s agent just switched plans: forward pressure, cut the cage.'],
+  ['am_michael', 1.1, 'Takedown Sovereign! Beautiful double leg!'],
+  ['af_heart', 1.0, 'The numbers: twelve of thirty landed for Brickhouse, nine of twenty-one for Temple.'],
+  ['bm_george', 0.9, 'Ladies and gentlemen, this is the main event, five rounds, for the AI Sports championship of the world!'],
+  ['am_michael', 1.2, 'He is HURT! Brickhouse is in trouble here!'],
+  ['af_heart', 1.0, 'That is the memory kicking in. He remembers the leg kicks from last time.'],
+];
+R.lines = []; mark = 'synth';
+let audioS = 0, synthMs = 0;
+const ac = qs.get('play') ? new AudioContext() : null;
+for (let i = 0; i < lines.length; i++) {
+  const [voice, speed, text] = lines[i];
+  const t1 = performance.now();
+  const m = await new Promise(r => { pending.set(i, r); w.postMessage({ type: 'synth', id: i, text, voice, speed }); });
+  if (!m.audio) continue;
+  const dur = m.audio.length / m.sr, wall = performance.now() - t1;
+  audioS += dur; synthMs += m.ms;
+  R.lines.push({ voice, words: text.split(/\s+/).length, audioS: +dur.toFixed(2), synthMs: m.ms, wallMs: Math.round(wall), rtf: +(m.ms / 1000 / dur).toFixed(2) });
+  log(JSON.stringify(R.lines.at(-1)));
+  if (ac) { const b = ac.createBuffer(1, m.audio.length, m.sr); b.copyToChannel(m.audio, 0); const s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(); }
+}
+mark = 'after';
+await new Promise(r => setTimeout(r, 1500));
+R.summary = { audioS: +audioS.toFixed(1), synthS: +(synthMs / 1000).toFixed(1), rtf: +(synthMs / 1000 / audioS).toFixed(2), wordsPerSecSpoken: +(R.lines.reduce((a, l) => a + l.words, 0) / audioS).toFixed(2) };
+R.frames = { idle: fstats('idle'), load: fstats('load'), synth: fstats('synth'), after: fstats('after') };
+log('summary ' + JSON.stringify(R.summary));
+log('frames ' + JSON.stringify(R.frames));
+R.done = true;
+</script>
+</body></html>

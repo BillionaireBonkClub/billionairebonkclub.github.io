@@ -1,0 +1,17 @@
+node done
+chrome done
+webkit done
+OK  r1 1v1  detv2-r1-1v1-0       node 60a9fc4e510eb3e3 chrome 60a9fc4e510eb3e3 webkit 60a9fc4e510eb3e3 memory-lines 0
+OK  r1 1v1  detv2-r1-1v1-1       node a09e93bbd0650f76 chrome a09e93bbd0650f76 webkit a09e93bbd0650f76 memory-lines 0
+OK  r1 2v2  detv2-r1-2v2-0       node 1a7d3a4bc0f3cf75 chrome 1a7d3a4bc0f3cf75 webkit 1a7d3a4bc0f3cf75 memory-lines 0
+OK  r1 2v2  detv2-r1-2v2-1       node 682c71097b5abc58 chrome 682c71097b5abc58 webkit 682c71097b5abc58 memory-lines 0
+OK  r1 ffa4 detv2-r1-ffa4-0      node 0cfb64f5d70a6f05 chrome 0cfb64f5d70a6f05 webkit 0cfb64f5d70a6f05 memory-lines 0
+OK  r1 ffa4 detv2-r1-ffa4-1      node 85e13955d26a84e0 chrome 85e13955d26a84e0 webkit 85e13955d26a84e0 memory-lines 0
+OK  r2 1v1  detv2-r2-1v1-0       node bfa998ee5427130e chrome bfa998ee5427130e webkit bfa998ee5427130e memory-lines 2
+OK  r2 1v1  detv2-r2-1v1-1       node 2a7fd6c55fe15b31 chrome 2a7fd6c55fe15b31 webkit 2a7fd6c55fe15b31 memory-lines 3
+OK  r2 2v2  detv2-r2-2v2-0       node 30794ed3d90d453f chrome 30794ed3d90d453f webkit 30794ed3d90d453f memory-lines 1
+OK  r2 2v2  detv2-r2-2v2-1       node 63acdace237ec56f chrome 63acdace237ec56f webkit 63acdace237ec56f memory-lines 1
+OK  r2 ffa4 detv2-r2-ffa4-0      node 004a0ee572790573 chrome 004a0ee572790573 webkit 004a0ee572790573 memory-lines 2
+OK  r2 ffa4 detv2-r2-ffa4-1      node 2de4b02db62ed1fd chrome 2de4b02db62ed1fd webkit 2de4b02db62ed1fd memory-lines 3
+
+v2 determinism: 12/12 identical across Node/Chrome/WebKit (r1 + r2 with memory); repeat run identical; browser errors: 0 []

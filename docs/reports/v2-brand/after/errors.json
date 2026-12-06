@@ -1,0 +1,68 @@
+{
+ "home-live-desktop": [],
+ "mma-fighters-desktop": [],
+ "mma-division-desktop": [],
+ "mma-results-desktop": [],
+ "mma-predictors-desktop": [],
+ "bets-desktop": [],
+ "verify-desktop": [],
+ "sport-soon-desktop": [],
+ "robo-live-desktop": [
+  "[http 404] /api/robo/season?s=1&ctx=1",
+  "[console.error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "robo-standings-desktop": [
+  "[http 404] /api/robo/season?s=1",
+  "[console.error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "robo-results-desktop": [
+  "[http 404] /api/robo/season?s=1",
+  "[console.error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "robo-robots-desktop": [
+  "[http 404] /api/robo/season?s=1",
+  "[console.error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "robo-schedule-desktop": [
+  "[http 404] /api/robo/season?s=1&ctx=1",
+  "[console.error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "tennis-live-desktop": [],
+ "tennis-draw-desktop": [],
+ "tennis-results-desktop": [],
+ "tennis-players-desktop": [],
+ "tennis-schedule-desktop": [],
+ "home-live-mobile": [],
+ "mma-fighters-mobile": [],
+ "mma-division-mobile": [],
+ "mma-results-mobile": [],
+ "mma-predictors-mobile": [],
+ "bets-mobile": [],
+ "verify-mobile": [],
+ "sport-soon-mobile": [],
+ "robo-live-mobile": [
+  "[http 404] /api/robo/season?s=1&ctx=1",
+  "[console.error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "robo-standings-mobile": [
+  "[http 404] /api/robo/season?s=1",
+  "[console.error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "robo-results-mobile": [
+  "[http 404] /api/robo/season?s=1",
+  "[console.error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "robo-robots-mobile": [
+  "[http 404] /api/robo/season?s=1",
+  "[console.error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "robo-schedule-mobile": [
+  "[http 404] /api/robo/season?s=1&ctx=1",
+  "[console.error] Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "tennis-live-mobile": [],
+ "tennis-draw-mobile": [],
+ "tennis-results-mobile": [],
+ "tennis-players-mobile": [],
+ "tennis-schedule-mobile": []
+}

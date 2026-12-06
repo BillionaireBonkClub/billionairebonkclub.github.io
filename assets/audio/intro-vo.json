@@ -1,0 +1,164 @@
+{
+ "generator": "tools/voice/intro-vo.mjs",
+ "parts": [
+  "A.",
+  "I.",
+  "Sports.",
+  "It's in the game."
+ ],
+ "variants": {
+  "a": {
+   "file": "intro-vo-a.mp3",
+   "voice": "am_michael",
+   "semitones": -3.5,
+   "label": "Michael (US), -3.5 st",
+   "beats": [
+    0.06,
+    0.976,
+    1.913,
+    3.427
+   ],
+   "ends": [
+    0.636,
+    1.573,
+    2.807,
+    4.583
+   ],
+   "duration": 6.783
+  },
+  "b": {
+   "file": "intro-vo-b.mp3",
+   "voice": "bm_lewis",
+   "semitones": -2,
+   "label": "Lewis (UK), -2 st",
+   "beats": [
+    0.06,
+    0.986,
+    1.921,
+    3.314
+   ],
+   "ends": [
+    0.646,
+    1.581,
+    2.694,
+    4.509
+   ],
+   "duration": 6.709
+  },
+  "c": {
+   "file": "intro-vo-c.mp3",
+   "voice": "am_adam",
+   "semitones": -3.5,
+   "label": "Adam (US), -3.5 st, punched letters",
+   "beats": [
+    0.06,
+    1.008,
+    1.951,
+    3.353
+   ],
+   "ends": [
+    0.668,
+    1.611,
+    2.733,
+    4.454
+   ],
+   "duration": 6.654
+  }
+ },
+ "recommended": "a",
+ "measurements": [
+  {
+   "id": "a",
+   "voice": "am_michael",
+   "semis": -3.5,
+   "f0": 94,
+   "f0parts": [
+    92,
+    95,
+    117,
+    96
+   ],
+   "voiced": 0.79,
+   "presence": 0.047,
+   "letters": [
+    0.58,
+    0.6
+   ],
+   "maxGrDb": 10,
+   "rmsDb": -18.8,
+   "kb": 53.4,
+   "dur": 6.783,
+   "beats": [
+    0.06,
+    0.976,
+    1.913,
+    3.427
+   ],
+   "heard": "A.I. Sports. It's in the game.",
+   "intel": 1,
+   "score": 0.958
+  },
+  {
+   "id": "b",
+   "voice": "bm_lewis",
+   "semis": -2,
+   "f0": 67,
+   "f0parts": [
+    65,
+    56,
+    73,
+    68
+   ],
+   "voiced": 0.61,
+   "presence": 0.137,
+   "letters": [
+    0.59,
+    0.59
+   ],
+   "maxGrDb": 9.2,
+   "rmsDb": -19.2,
+   "kb": 52.9,
+   "dur": 6.709,
+   "beats": [
+    0.06,
+    0.986,
+    1.921,
+    3.314
+   ],
+   "heard": "Aye, aye, sports. It's in the game.",
+   "intel": 0.714,
+   "score": 0.611
+  },
+  {
+   "id": "c",
+   "voice": "am_adam",
+   "semis": -3.5,
+   "f0": 102,
+   "f0parts": [
+    102,
+    100,
+    107,
+    102
+   ],
+   "voiced": 0.82,
+   "presence": 0.056,
+   "letters": [
+    0.61,
+    0.6
+   ],
+   "maxGrDb": 11.1,
+   "rmsDb": -19.1,
+   "kb": 52.5,
+   "dur": 6.654,
+   "beats": [
+    0.06,
+    1.008,
+    1.951,
+    3.353
+   ],
+   "heard": "A.I. Sports. It's in the game.",
+   "intel": 1,
+   "score": 0.947
+  }
+ ]
+}
